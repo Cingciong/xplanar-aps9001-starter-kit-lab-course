@@ -1,0 +1,189 @@
+\chapter{Configuration and system startup}
+
+\section{Tasks}
+\podrozdzial{Task 1}
+Create a backup copy of the project in a folder \texttt{Backup} on the desktop. The name of the copy must contain the date and time in the format \texttt{Backup\_YYYY-MM-DD\_HH-MM}, e.g.\ \texttt{Backup\_2026-11-07\_14-30}.
+\podrozdzial{Task 2}
+Configure the TwinCAT environment, run the project on the PLC and \textit{enable} the movers. Get familiar with JOG.
+
+\section{Backup}
+A backup consists of two parts: the project archive (sources, on the engineering PC side) and the \texttt{Boot} folder (what runs on the controller).
+
+\podrozdzial{Project archive}
+TwinCAT saves a project as an archive, depending on the scope:
+\begin{itemize}
+  \item \textbf{\texttt{.tnzip}} --- the whole solution, all projects it contains.
+  \item \textbf{\texttt{.tszip}} --- the TwinCAT project only.
+  \item \textbf{\texttt{.tpzip}} --- the PLC project only.
+\end{itemize}
+Saving: select the element in Solution Explorer, \textit{File} $\rightarrow$ \textit{Save <name> as Archive\ldots}. Restoring: \textit{File} $\rightarrow$ \textit{Open} $\rightarrow$ \textit{Open Solution from Archive}.
+
+\podrozdzial{Boot folder}
+The \texttt{Boot} folder of the controller contains the startup data downloaded when the configuration is activated. Its location depends on the version:
+\begin{itemize}
+  \item TwinCAT before 3.1.4026.0 --- \texttt{C:\textbackslash TwinCAT\textbackslash 3.1\textbackslash Boot}
+  \item TwinCAT from 3.1.4026.0 --- \texttt{C:\textbackslash ProgramData\textbackslash Beckhoff\textbackslash TwinCAT\textbackslash 3.1\textbackslash Boot}
+\end{itemize}
+Make a backup by copying the \texttt{Boot} folder into the folder that holds the backup.
+
+\section{Creating a project}
+A project is created in TcXaeShell: \textit{File} $\rightarrow$ \textit{New} $\rightarrow$ \textit{Project}, then choose the template \textbf{TwinCAT XAE Project (XML format)}.
+
+\zrzutEkranu[0.8\linewidth]{02-configuration/project-creation/tcxaeshell-new-project-template-selection.png}{TcXaeShell --- selecting the new project template}
+
+After opening the project switch to \textbf{Config} mode. On the toolbar it is the blue gear.
+
+\section{Scanning I/O devices}
+In the project tree select \textit{I/O} $\rightarrow$ \textit{Devices}, right-click and choose \textit{Scan}. Remember that:
+\begin{itemize}
+  \item scanning works in Config mode and on the selected target with the hardware connected,
+  \item scanning goes through the whole EtherCAT bus but also detects other devices, e.g.\ USB, EtherCAT Automation Protocol and NOV-DP-RAM,
+  \item every converter to another protocol, e.g.\ IO-Link, and devices using third-party protocols, e.g.\ Festo AP, require an additional scan.
+\end{itemize}
+
+TwinCAT shows a list of devices it can scan.
+
+\zrzutEkranu[0.7\linewidth]{02-configuration/device-scan/io-scan-device-selection.png}{I/O --- list of found devices}
+
+Select them as in the figure.
+\begin{itemize}
+  \item \textbf{Device 1 (EtherCAT)} --- the internal network bus of the controller, used to connect further modules.
+  \item \textbf{Device 2 and Device 3 (EtherCAT)} --- devices connected to the XPlanar tiles.
+  \item \textbf{Device 4 and Device 5 (EtherCAT Automation Protocol)} --- unchecked; they indicate that this protocol can be opened on such a network card.
+  \item \textbf{Device 6 (USB)} --- usually a licence module is attached,
+  \item \textbf{Device 7 (NOV-DP-RAM)} --- unchecked; it gives access to controller memory combining features of RAM and ROM. The non-volatile (NOV) part keeps data after power-off, and dual-port memory (DP-RAM) allows access to the same data from two sides. Description: \href{https://infosys.beckhoff.com/content/1033/tcsystemmanager/1087918987.html}{I/O Devices}.
+\end{itemize}
+
+\uwaga{XPlanar tiles communicate over EtherCAT~G (gigabit), while other devices usually use 100~Mbit EtherCAT. The rules for building the topology are described in the manufacturer's manual: \href{https://download.beckhoff.com/download/document/motion/xplanar_ba_en.pdf}{XPlanar Operating Instructions}.}
+
+\podrozdzial{Final result}
+After scanning, the tree \textit{I/O} $\rightarrow$ \textit{Devices} should show three EtherCAT devices and a USB device:
+\begin{itemize}
+  \item \textbf{Device 1 (EtherCAT)} --- module \texttt{EK1200} (\texttt{Term 1}),
+  \item \textbf{Device 2 (EtherCAT)} --- six \texttt{APS4322-7000} tiles,
+  \item \textbf{Device 3 (EtherCAT)} --- six \texttt{APS4322-7000} tiles,
+  \item \textbf{Device 6 (USB)} --- \texttt{Box 1 (CX2100 Power Supply)}.
+\end{itemize}
+In total there are 12 XPlanar tiles, 6 on each of the two EtherCAT lines. The unchecked devices (Device 4, 5 and 7) do not appear in the tree.
+
+\section{XPlanar Configurator}
+Open the Configurator from the menu bar at the top of the TcXaeShell window: \textit{TwinCAT} $\rightarrow$ \textit{XPlanar} $\rightarrow$ \textit{Configurator}. It is used to build the table: add tiles, movers and tracks.
+
+\zrzutEkranu[0.95\linewidth]{02-configuration/configurator/xplanar-configurator-main-window.png}{XPlanar Configurator --- main window}
+
+The Configurator window consists of the tabs:
+\begin{itemize}
+  \item \textbf{XPU} --- the XPlanar Processing Unit (also called XPlanar Driver) is the ``brain'' of the system: the central unit that controls the tiles (stator coils) which lift and move the movers. In the project it is visible as the object \texttt{XPlanar} in \textit{SYSTEM} $\rightarrow$ \textit{TcCOM Objects}. Documentation: \href{https://infosys.beckhoff.com/content/1033/tf5890_tc3_xplanar/index.html}{TF5890 TwinCAT 3 XPlanar},
+  \item \textbf{Part} --- building the table,
+  \item \textbf{Mover} --- adding movers,
+  \item \textbf{Track} --- adding tracks,
+  \item \textbf{Real-Time} --- the tab name can be misleading: it is used only to assign system processes, such as handling the movers and XPlanar tiles, to selected processor cores,
+  \item \textbf{Live-View} --- live preview; according to the \texttt{Tc3\_XPlanarStandard} documentation (p.~52) the movers can be monitored in this mode.
+\end{itemize}
+
+Below the tabs are the work modes and buttons:
+\begin{itemize}
+  \item \textit{Create} --- adds objects to the table, depending on the tab,
+  \item \textit{Select} --- selects an object in the table rendering,
+  \item \textit{Inspect} --- navigates around the table model,
+  \item \textit{Import} --- imports from the configuration in the project, not from the hardware,
+  \item \textit{Export} --- exports the configuration to the project, not to the PLC itself,
+  \item \textit{Reset All}.
+\end{itemize}
+The centre of the window shows the 3D model of the table, on the left the \textit{Factory Settings} panel and the \textit{Created XPUs} list, on the right \textit{Component Settings} and \textit{Camera Control}, and at the bottom the message list \textit{Log List}.
+
+\section{Building the table in the Configurator}
+The table is built in five consecutive stages.
+
+\podrozdzial{Stage 1 --- XPU}
+\begin{enumerate}
+  \item Open the \textit{XPU} tab.
+  \item Add XPlanar with the \textit{+} button in the \textit{Created XPUs} list, unless it has already been added.
+  \item In \textit{Component Settings} set \textit{Operation Mode} according to the chosen mode of operation.
+  \item In \textit{Component Settings} set \textit{Type Tiles} to \textbf{APS4322}.
+  \item Optionally click \textit{Factory Settings} $\rightarrow$ \textit{Scan BTNs} to read the BTN of each tile; it will be useful in the next stage.
+\end{enumerate}
+
+\podrozdzial{Stage 2 --- Part}
+\begin{enumerate}
+  \item Open the \textit{Part} tab and add a Part.
+  \item In \textit{Factory Settings} define the table size: 4 by 3 APS4322 tiles.
+  \item Add the 12 tiles by clicking on the table rendering.
+  \item Assign the BTN number to each tile: in \textit{Select} mode click the tile and choose \textit{Assign BTN} from the list of detected BTNs.
+\end{enumerate}
+It is important that every tile has the correct BTN number assigned.
+
+\zrzutEkranu[0.4\linewidth]{02-configuration/configurator/xplanar-configurator-part-btn-list.png}{Part1 --- tiles with assigned BTNs}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[tile/.style={draw=bkdark,fill=bkgray,minimum width=2.2cm,minimum height=2.2cm,align=center,inner sep=2pt,font=\small},>=stealth]
+\foreach \n/\b/\c/\r in {1/0000kxuy/0/0, 2/0000kxuq/1/0, 3/0000l4no/2/0, 4/0000l4ka/3/0,
+                         5/0000l485/0/1, 6/0000l48a/1/1, 7/0000l48h/2/1, 8/0000kxux/3/1,
+                         9/0000l55d/0/2, 10/0000l515/1/2, 11/0000l4nn/2/2, 12/0000l4nr/3/2}
+  \node[tile] at (\c*2.3,\r*2.3) {\textbf{\large\n}\\[2pt]\texttt{\b}};
+\draw[->,very thick,bkorange] (-1.6,-1.6) -- (-0.1,-1.6) node[right] {X};
+\draw[->,very thick,bkorange] (-1.6,-1.6) -- (-1.6,-0.1) node[above] {Y};
+\end{tikzpicture}
+\caption{Tile layout: tile number and its BTN}
+\end{figure}
+
+\podrozdzial{Stage 3 --- Mover}
+\begin{enumerate}
+  \item Open the \textit{Mover} tab.
+  \item Add one \textbf{APM4330} mover.
+\end{enumerate}
+The mover coordinates do not matter for work on the physical machine: after XPlanar detects a mover, it links the BTN numbers with the system. Adding a new mover is described in appendix \hyperref[sec:nowymover]{\ref*{sec:nowymover}~\textit{Adding a new mover}}.
+
+\podrozdzial{Stage 4 --- Real-Time}
+\begin{enumerate}
+  \item Open the \textit{Real-Time} tab and click \textit{Scan CPU}.
+  \item Choose the CPU source (\textit{CPU source}) depending on whether you work on hardware or in simulation on a PC.
+  \item After scanning click \textit{Reassign modules}.
+  \item On the left check how the program distributed the mover tasks over the cores. It is best to use isolated cores (\textit{isolated}).
+\end{enumerate}
+
+\podrozdzial{Stage 5 --- Export}
+\begin{enumerate}
+  \item Click \textit{Export}. The XPlanar objects are exported to the MOTION section and to \textit{TcCOM Objects} in SYSTEM.
+\end{enumerate}
+
+\subsection*{Packages and libraries}
+\begin{itemize}
+  \item Checking and demonstrating the Package Manager on the Beckhoff side.
+  \item Presentation of the libraries.
+\end{itemize}
+\section{Moving a mover manually}\label{sec:manualnie}
+A mover can be lifted and moved by hand, without a PLC program. Do this after building the table in the Configurator.
+\begin{enumerate}
+  \item Click \textit{Activate Configuration}.
+  \item From the menu bar choose \textit{TwinCAT} $\rightarrow$ \textit{MC3} $\rightarrow$ \textit{XPlanar Environment View}. A window with the table and movers opens.
+\end{enumerate}
+\zrzutEkranu[\linewidth]{02-configuration/startup/xplanar-environment-ui-jog.png}{XPlanar Environment View --- movers on the table and the control panel (\textit{Basic Controls})}
+\begin{enumerate}
+  \setcounter{enumi}{2}
+  \item On the left you see the movers, each with its BTN, position $X$, $Y$ and state (\textit{State}).
+  \item In the panel on the right, in the \textit{Selected Mover} field, choose the mover you want to control.
+  \item Click \textit{Enable}. The mover should stand up, i.e.\ rise above the tiles.
+  \item Now the mover can be controlled with the \textit{Mover Jog Dialog}: with the arrows next to the $X$, $Y$ and $C$ axes, or by entering a target position in the \textit{Target Position} field and clicking the button next to it.
+\end{enumerate}
+
+\subsection*{Beckhoff documentation}
+\podpodrozdzial{Backup}
+\begin{itemize}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_plc_intro/6818132747.html}{Archiving options}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_plc_intro/3692446603.html}{Command Save <solution name> as Archive\ldots}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_plc_intro/2530721163.html}{Command Save <TwinCAT project name> as Archive\ldots}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_userinterface/3679203467.html}{Command Save <PLC project name> as archive\ldots}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_plc_intro/3679211915.html}{Command Open Solution from Archive}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_plc_intro/2526225803.html}{Transferring a PLC project}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_grundlagen/19006560267.html}{Boot directory}
+\end{itemize}
+\podpodrozdzial{Environment and simulation}
+\begin{itemize}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_installation/6162675979.html}{Installing TwinCAT 3 Engineering and Runtime}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_userinterface/2867291659.html}{Information bar (TwinCAT system state)}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_plc_intro/2953964811.html}{Command Activate configuration}
+  \item \href{https://infosys.beckhoff.com/content/1033/xts_software/10484022667.html}{Activating simulation mode}
+  \item \href{https://infosys.beckhoff.com/content/1033/xts_software/11288921739.html}{Parameter (Init) --- OperationMode}
+\end{itemize}

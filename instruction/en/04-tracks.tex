@@ -1,0 +1,201 @@
+\chapter{Tracks and collision avoidance}
+
+\section{Tasks}
+\podrozdzial{Task 1}
+Create a track. Using \textit{Motion UI}, join 4 movers to it and move them along the track (\textit{Jog On Track}), and finally take them off the track (\textit{Leave Track}).
+\podrozdzial{Task 2}
+Based on the start code, create 3 tracks (as in this instruction), link the group and the tracks, and write code in which 4 movers drive around these tracks in a loop.
+
+\section{Start code}
+We work on the project from the folder \texttt{topics/T04\_tracks/start}. It is based on the project from chapter 3 but without the 6 DoF motion sequence: the PLC program only enables the movers, and there are no tracks yet. The task solutions are in the folders \texttt{topics/T04\_tracks/solution\_exercise\_1} and \texttt{solution\_exercise\_2}. No code is written in part 1. The solution of part 1 (the closed rectangular track \texttt{Loop}) is described step by step in this instruction, and \texttt{solution\_exercise\_1} contains a project with the finished track. The solution of part 2 (three tracks and code) is in \texttt{solution\_exercise\_2}.
+
+\section{Part 1 --- a track in the UI}\label{sec:track-ui}
+\podrozdzial{Adding a track in the Configurator}
+\begin{enumerate}
+  \item Open the Configurator: \textit{TwinCAT} $\rightarrow$ \textit{XPlanar} $\rightarrow$ \textit{Configurator} and import the existing project configuration.
+  \item In \textit{Factory Settings} choose \textit{Part} and set up the grid: \textit{Snap to Grid} (off, or its size in mm) and \textit{Show Snap Points} (shows the grid points).
+  \item In \textit{Created Tracks} add a new track with the \textit{+} button (the \textit{--} button removes the selected one). Click it and in \textit{Track Settings}, in the \textit{Name} field, name it \texttt{Loop}.
+  \item Draw the track from the elements: points (\textit{Point}), segments (\textit{Line}) and arcs (\textit{Circle}).
+  \item If a mover is to drive in a loop, mark the track as closed: click the track itself (its name in \textit{Created Tracks}, not a single line) and on the right, in \textit{Track Settings}, check \textit{Closed Track}. In the same panel you can also connect the track to others (\textit{Start from Track}, \textit{End at Track}), clear it (\textit{Clear Track}) or delete it (\textit{Delete Track}).
+\zrzutEkranu[0.4\linewidth]{04-tracks/configurator/configurator-track-settings-closed-track.png}{Configurator --- \textit{Track Settings}, \textit{Closed Track} checked}
+  \item Click \textit{Validate Tracks} and then \textit{Export}. The track appears in the project tree under \textit{MOTION} $\rightarrow$ \textit{Groups} $\rightarrow$ \texttt{Loop}.
+\end{enumerate}
+\zrzutEkranu[0.4\linewidth]{04-tracks/configurator/configurator-factory-settings-created-tracks.png}{Configurator --- \textit{Factory Settings} and the \textit{Created Tracks} list}
+
+\textbf{Order of segments.} Segments are defined in sequence, in the direction of travel: each next one starts where the previous one ended. It is important that successive lines are defined correctly --- a segment added in the wrong order or direction spoils the whole track.
+
+\textbf{Room for smoothing.} Corners are not joined at one point. Shorten each segment by about 30~mm on both sides; the system calculates the transition (arc) between segments itself (interpolation).
+
+\textbf{Example --- rectangular track.} The track runs through the tile centres (X = 360 and 600~mm, Y = 120 and 600~mm), and each segment is shortened by 30~mm on both sides:
+\begin{enumerate}
+  \item Line --- [360, 150] $\rightarrow$ [360, 570],
+  \item Line --- [390, 600] $\rightarrow$ [570, 600],
+  \item Line --- [600, 570] $\rightarrow$ [600, 150],
+  \item Line --- [570, 120] $\rightarrow$ [390, 120].
+\end{enumerate}
+Export the track as closed: the system then calculates the transition from the end of segment 4 to the start of segment 1 itself, and the mover can drive in a loop.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.012cm,y=0.012cm,>=stealth]
+  \foreach \i in {0,...,3} \foreach \j in {0,...,2}
+    \draw[bkdark!40,fill=bkgray] (\i*240,\j*240) rectangle ++(240,240);
+  \foreach \i in {0,...,3} \foreach \j in {0,...,2}
+    \fill[bkdark!50] (120+\i*240,120+\j*240) circle (6);
+  \draw[bkorange,dashed,thick] (360,570) .. controls (360,600) .. (390,600);
+  \draw[bkorange,dashed,thick] (570,600) .. controls (600,600) .. (600,570);
+  \draw[bkorange,dashed,thick] (600,150) .. controls (600,120) .. (570,120);
+  \draw[bkorange,dashed,thick] (390,120) .. controls (360,120) .. (360,150);
+  \draw[->,bkorange,line width=1.6pt] (360,150) -- (360,570) node[midway,left,font=\small\color{bkdark}] {1};
+  \draw[->,bkorange,line width=1.6pt] (390,600) -- (570,600) node[midway,above,font=\small\color{bkdark}] {2};
+  \draw[->,bkorange,line width=1.6pt] (600,570) -- (600,150) node[midway,right,font=\small\color{bkdark}] {3};
+  \draw[->,bkorange,line width=1.6pt] (570,120) -- (390,120) node[midway,below,font=\small\color{bkdark}] {4};
+  \draw[->,thick,bkdark] (-60,-60) -- (90,-60) node[right] {X};
+  \draw[->,thick,bkdark] (-60,-60) -- (-60,90) node[above] {Y};
+\end{tikzpicture}
+\caption{Rectangular track through the tile centres: segments 1--4 (solid line) and transitions calculated by the system (dashed line)}
+\end{figure}
+
+\uwaga{\textit{Validate Tracks} does not detect interpolation errors in the transitions between segments.}
+
+\podrozdzial{Linking}
+After export the track itself should already be linked --- nothing needs to be connected by hand. Check this in the project tree: \textit{MOTION} $\rightarrow$ \textit{Groups} $\rightarrow$ \texttt{Loop} $\rightarrow$ \texttt{McToPlc} --- the connected variable is visible there.
+
+\podrozdzial{Moving a mover along a track}
+\begin{enumerate}
+  \item Click \textit{Activate Configuration}, log in to the PLC and start the program --- the movers become enabled.
+  \item Open \textit{TwinCAT} $\rightarrow$ \textit{MC3} $\rightarrow$ \textit{XPlanar Environment View} and check \textit{Show Tracks} in the upper left corner. The track \texttt{Loop} appears on the table; the dashed line shows the transitions between segments.
+\end{enumerate}
+\zrzutEkranu[0.9\linewidth]{04-tracks/environment-view/environment-view-show-tracks.png}{XPlanar Environment View --- movers and the track \texttt{Loop} (\textit{Show Tracks} checked)}
+\begin{enumerate}
+  \setcounter{enumi}{2}
+  \item The \textit{Basic Controls} panel can be freely customised: with the \textit{...} button in its upper right corner cards are added and removed. For work with a track add the cards from \textit{Track Motion}: \textit{Join Track}, \textit{Leave Track} and \textit{Jog On Track}.
+\end{enumerate}
+\zrzutEkranu[0.8\linewidth]{04-tracks/environment-view/basic-controls-menu-track-motion.png}{\textit{Basic Controls} --- menu for adding cards, \textit{Track Motion}}
+\begin{enumerate}
+  \setcounter{enumi}{3}
+  \item Enable the track. This cannot be done from \textit{XPlanar Environment View}, so in the project tree double-click \textit{MOTION} $\rightarrow$ \textit{Groups} $\rightarrow$ \texttt{Loop}, switch to the \textit{Motion UI} tab and toggle \textit{Enable} in the \textit{Enable Dialog}. The track status changes to \textit{Enabled}. A mover will not join a track that is not enabled, and TwinCAT reports no error.
+\zrzutEkranu[\linewidth]{04-tracks/environment-view/track-loop-motion-ui-enable.png}{Track \texttt{Loop} --- \textit{Motion UI} tab, track enabled (\textit{Enabled}); its variables are visible in \texttt{McToPlc} in the tree}
+  \item In \textit{General Information} choose a mover (\textit{Selected Mover}).
+  \item In the \textit{Join Track} card choose the track \texttt{Loop}, check \textit{Use Orientation} and click \textit{Join Track}. The mover drives onto the track by itself. Join further movers in the same way --- several movers can be on one track.
+  \item In the \textit{Jog On Track} card first choose the track (the card does not work without it), then the gap (\textit{Gap}), the gap mode (\textit{Gap Mode}) and the velocity. Use the arrows to move the selected mover along the track.
+  \item With the \textit{Leave Track} card the mover leaves the track to a given X, Y position. Check \textit{Use Orientation} here too --- without this option the NC may reject the motion.
+\end{enumerate}
+\zrzutEkranu[0.8\linewidth]{04-tracks/environment-view/basic-controls-track-cards.png}{The cards \textit{Join Track}, \textit{Leave Track} and \textit{Jog On Track}}
+
+\textbf{Use Orientation.} When joining a track it is best to check \textit{Use Orientation}. Without it the mover uses the default interpolation, which is not very convenient: if it results in a rotation about the C axis, the mover performs it. The mover then often catches on another object or stops, and the collision avoidance system blocks the mover motion.
+
+\textbf{Why movers on a track do not collide.} Each mover on a track keeps a minimum gap \texttt{Gap} to the mover ahead and behind (measured from mover centre to mover centre, so the mover width must be added). When the mover ahead stands still or drives slower, the one behind slows down and waits --- it queues. This is why \texttt{Gap} is used to queue movers, e.g.\ before a station. The way the gap is enforced is selected by \textit{Gap Mode}:
+\begin{itemize}
+  \item \textbf{Standard1D} (default) --- the gap is measured along the track; it grows with velocity, so the chain of movers stretches,
+  \item \textbf{Fast1D} --- the system intervenes in the motion as late as possible, so the gaps are smaller and the chain of movers drives faster,
+  \item \textbf{Standard2D} --- like Standard1D, but the actual distance between mover outlines is calculated,
+  \item \textbf{Fast2D} --- like Fast1D for the 2D distance; requires many computations.
+\end{itemize}
+The 2D modes currently have control problems --- see appendix \hyperref[sec:gapmode2d]{\ref*{sec:gapmode2d}~\textit{Gap Mode 2D}}.
+
+\section{Part 2 --- three tracks and four movers}\label{sec:track-kod}
+
+\podrozdzial{Design of the track network}
+The network consists of three tracks:
+\begin{itemize}
+  \item \texttt{Main} --- the main (middle) track, running to the right,
+  \item \texttt{Top} --- the upper track, running to the left,
+  \item \texttt{Bottom} --- the lower track, running to the left.
+\end{itemize}
+Each of the three tracks is a single straight line. The ends and starts of the tracks are connected by relations (\textit{Start from Track}, \textit{End at Track}) --- the system creates the transitions between the lines itself as smooth curves. Both \texttt{Top} and \texttt{Bottom} start at the end of \texttt{Main} --- this creates a branch. Each of them runs opposite to \texttt{Main} and returns to its start. There the movers from both tracks try to enter \texttt{Main} --- collision avoidance decides which mover enters first. This is the problem the task demonstrates.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.012cm,y=0.012cm,>=stealth]
+  \foreach \i in {0,...,3} \foreach \j in {0,...,2}
+    \draw[bkdark!40,fill=bkgray] (\i*240,\j*240) rectangle ++(240,240);
+  \draw[->,bkorange,line width=1.8pt] (270,360) -- (690,360) node[midway,above,font=\small\color{bkdark}] {Main};
+  \draw[->,bkblue,line width=1.4pt] (690,600) -- (270,600) node[midway,above,font=\small\color{bkdark}] {Top};
+  \draw[->,green!50!black,line width=1.4pt] (690,120) -- (270,120) node[midway,below,font=\small\color{bkdark}] {Bottom};
+  \draw[dashed,bkdark!70,line width=1pt] (690,360) .. controls (780,360) and (780,600) .. (690,600);
+  \draw[dashed,bkdark!70,line width=1pt] (690,360) .. controls (780,360) and (780,120) .. (690,120);
+  \draw[dashed,bkdark!70,line width=1pt] (270,600) .. controls (180,600) and (180,360) .. (270,360);
+  \draw[dashed,bkdark!70,line width=1pt] (270,120) .. controls (180,120) and (180,360) .. (270,360);
+  \fill[bkdark] (690,360) circle (9) node[below left=2pt,font=\scriptsize] {branch};
+  \fill[bkdark] (270,360) circle (9);
+  \node[font=\scriptsize,bkdark] at (330,330) {merge};
+  \draw[->,thick,bkdark] (-60,-60) -- (90,-60) node[right] {X};
+  \draw[->,thick,bkdark] (-60,-60) -- (-60,90) node[above] {Y};
+\end{tikzpicture}
+\caption{Track network: \texttt{Main} (orange), \texttt{Top} (blue) and \texttt{Bottom} (green); the dashed line marks the transitions created by the system from the relations}
+\end{figure}
+
+\podrozdzial{Track geometry}
+Each track is a single straight line shortened by 30~mm on both sides, as in part 1. Each track must be at least 120~mm away from the table border --- in this project the outermost lines (Y = 120 and 600~mm) lie exactly 120~mm from the edge of the $960 \times 720$~mm table. Coordinates in millimetres:
+
+\begin{center}\small
+\begin{tabular}{@{}llp{9cm}@{}}
+\toprule
+\textbf{Track} & \textbf{Element} & \textbf{Geometry} \\
+\midrule
+\texttt{Main} & Line & [270, 360] $\rightarrow$ [690, 360] \\
+\midrule[0.3pt]
+\texttt{Top} & Line & [690, 600] $\rightarrow$ [270, 600] \\
+\midrule[0.3pt]
+\texttt{Bottom} & Line & [690, 120] $\rightarrow$ [270, 120] \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\podrozdzial{Relations between tracks}
+The relations are set in \textit{Track Settings} of the tracks \texttt{Top} and \texttt{Bottom}:
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Track} & \textbf{Start from Track} & \textbf{End at Track} \\
+\midrule
+\texttt{Main} & --- & --- \\
+\texttt{Top} & \texttt{Main} & \texttt{Main} \\
+\texttt{Bottom} & \texttt{Main} & \texttt{Main} \\
+\bottomrule
+\end{tabular}
+\end{center}
+None of the tracks has \textit{Closed Track} checked --- the loop is formed by the connections between tracks.
+
+\podrozdzial{Preparing the project}
+\begin{enumerate}
+  \item In the \textit{Configurator} create the tracks \texttt{Main}, \texttt{Top} and \texttt{Bottom} (in this order) according to the tables above, click \textit{Validate Tracks} and \textit{Export}. The tracks appear in \textit{MOTION} $\rightarrow$ \textit{Groups}.
+  \item In \textit{Library Parameters} of the \texttt{Tc3\_XPlanarStandard} library set \texttt{maxTrackCount} = 3 (like \texttt{maxNumMover}).
+  \item After building the PLC link the group, the environment and the tracks: \textit{MOTION} $\rightarrow$ \textit{Groups} $\rightarrow$ object $\rightarrow$ \textit{Settings} $\rightarrow$ \textit{Link To PLC\ldots}:
+  \begin{itemize}
+    \item \texttt{XPlanar} $\rightarrow$ \texttt{MAIN.fbMotionSystem.fbXPlanarSystem.group},
+    \item \texttt{Environment} $\rightarrow$ \texttt{MAIN.fbMotionSystem.fbXPlanarSystem.environment},
+    \item \texttt{Main} $\rightarrow$ \texttt{MAIN.fbMotionSystem.fbTrackStandard[1].stTrackRef}, \texttt{Top} $\rightarrow$ \texttt{[2]}, \texttt{Bottom} $\rightarrow$ \texttt{[3]}.
+  \end{itemize}
+  Link the movers as in chapter 3. After correct linking every object in \textit{Groups} has \texttt{McToPlc} $\rightarrow$ \texttt{STD} below it.
+  \item Activate the configuration and start the PLC. The code enables the tracks (\texttt{EnableTracks}), so they do not need to be enabled in \textit{Motion UI}.
+\end{enumerate}
+\zrzutEkranu[0.4\linewidth]{04-tracks/plc/motion-groups-linking.png}{\textit{MOTION} $\rightarrow$ \textit{Groups} after linking --- the group \texttt{XPlanar}, \texttt{Environment} and the tracks \texttt{Main}, \texttt{Bottom}, \texttt{Top} connected to the PLC (\texttt{McToPlc})}
+\uwaga{The group and the environment are not linked automatically. Missing linking causes error 33093 in the method \texttt{EnableGroup}.}
+\uwaga{The track index in the array \texttt{fbTrackStandard} must match the linking (1 = \texttt{Main}, 2 = \texttt{Top}, 3 = \texttt{Bottom}).}
+
+\podrozdzial{Group --- collision protection}
+\textbf{Group} (collision avoidance group) is a MOTION object that checks before every motion command whether the motion would cause a collision. Movers, the \textbf{Environment} (table borders) and tracks are added to the group. Without the group the movers may collide or drive off the table.
+
+The gap between movers on a track (\texttt{Gap}, \textit{Gap Mode}) is described in part 1. The group adds protection in free (2D) motion, the table borders and collisions between movers on and off tracks.
+
+\podrozdzial{Connecting tracks and limitations}
+\begin{itemize}
+  \item A mover moves to another track only from the \textbf{end} of one track to the \textbf{start} of another.
+  \item The documentation is inconsistent about the number of connections of one track end. The Beckhoff example \textit{Following a Planar mover through a Track Network} does, however, connect one track end with the starts of two others, so a branch is possible.
+  \item A connection (\textit{Start from Track}, \textit{End at Track}) creates a smooth transition between tracks by itself. Tracks that are connected therefore do not draw their own arcs at the connection --- otherwise the transitions are duplicated and the geometry in \textit{Environment View} looks different from that in the \textit{Configurator}.
+  \item When more than two tracks meet at one point, a switch is created.
+  \item A crossing of tracks without a switch, and tracks running too close to each other, are not protected by collision avoidance.
+  \item A track cannot start and end at the same point; there is a separate option for closing a track into a loop (\textit{close the loop}).
+  \item The next segment cannot start at the same point where the previous one ends.
+\end{itemize}
+
+\subsection*{Beckhoff documentation}
+\begin{itemize}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/9247679243.html}{Planar track operation modes}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/9021192715.html}{Planar environment}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/19794139531.html}{Collision avoidance between Planar movers and Planar tracks}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/10384430603.html}{Example: Creating and moving Planar movers with group}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/9253329803.html}{Example: Creating and moving Planar movers with track and group}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/10789602827.html}{Example: Following a Planar mover through a Track Network}
+\end{itemize}

@@ -1,0 +1,316 @@
+\chapter{Dynamic mover routing --- stations}
+
+\section{Tasks}
+\podrozdzial{Task 1}
+Based on the start code (folder \texttt{topics/T05\_stations/start}), as described in this chapter, build a layout of three tracks and five stations and write a program in which 4 movers perform processes at the stations as in the demo (stations 1, 2 and 3 --- mover rotation, branching and merging, dynamic choice of the processing station).
+\podrozdzial{Task 2}
+Add another station (around [240, 120]~mm) that performs a given motion in six degrees of freedom.
+
+\section{Stations as a higher level of abstraction}
+So far we controlled motion at the level of \textbf{coordinates and tracks}: ``drive to position 548~mm on track 1''. A \textbf{station} is a higher level of abstraction: a named place on the table with a defined mover behaviour. A mover no longer drives to coordinates but \textbf{to a station} (``drive to station 2''), and where that station lies and how to get there is stored in one place --- the station table.
+
+\podrozdzial{What stations can be used for}
+\begin{itemize}
+  \item \textbf{Processing stations} --- a place where the mover stops for processing (e.g.\ dispensing, assembly, quality control, packaging). In our project the mover rotates there by 90$^\circ$ or 180$^\circ$, simulating a process.
+  \item \textbf{Branching (switch)} --- a point where the stream of movers splits into several tracks. The station sends each mover to the track chosen by the routing.
+  \item \textbf{Merging} --- a point where several tracks join into one. The station makes sure that only one mover at a time enters the merge point.
+  \item \textbf{Buffers and queues}, loading and unloading stations, changeover stations --- the same principle: the mover has a destination (a station), not coordinates.
+\end{itemize}
+
+\podrozdzial{Why use them}
+\begin{itemize}
+  \item \textbf{Geometry is separated from logic.} A station position is stored once (X, Y coordinates and track). When the table layout changes, we correct the station table and the motion state machine stays unchanged.
+  \item \textbf{The program reads like a description of the process.} Instead of a series of coordinate moves we have the sequence ``station 1 $\rightarrow$ switch $\rightarrow$ station 2 or 3 $\rightarrow$ merge''.
+  \item \textbf{Routing decisions are in one place.} One method (\texttt{SelectStation}) chooses the station, so the behaviour of the whole layout can be changed without touching the motion state machine.
+  \item \textbf{The layout is easy to extend.} A new station is a new row in the table and new behaviour, not a rewrite of the moves.
+  \item \textbf{The group takes care of collisions.} The program only says where a mover should go. Collision avoidance, queuing before a busy station and gaps are provided by the \textit{Group} (chapter 4).
+\end{itemize}
+
+\podrozdzial{How routing works}
+\textbf{Routing} is the choice of the mover path. In \textbf{static routing} the path is always the same (e.g.\ 1 $\rightarrow$ 2 $\rightarrow$ 5). In \textbf{dynamic routing} the destination depends on the state of the system at the moment of the decision, e.g.\ on which station is free, how many movers are already heading there or what priority the mover has.
+
+In our case the decision is made in one place: when a mover finishes processing at station 1, the program asks \texttt{FB\_Routing.SelectStation} which processing station (2 or 3) it should go to. Then:
+\begin{enumerate}
+  \item \texttt{SelectStation} chooses the station according to the mode \texttt{eMode} and increments the counter \texttt{nAssigned} of that station (how many movers are heading to it, waiting in the queue or being processed there).
+  \item The mover drives to the switch (station 4). Station 4 sends it with the command \texttt{MoveOnTrack} to the track of the chosen station. The system picks the branch because the target lies on a different track than the mover.
+  \item The mover drives to the station, rotates (process) and after processing releases the counter (\texttt{Release}).
+  \item Before the merge point (station 5) the mover asks for permission (\texttt{RequestMerge}). It gets it only if no other mover is currently in the merge point. After entering track 1 it returns the permission (\texttt{ReleaseMerge}) and goes back to station 1.
+\end{enumerate}
+The routing mode is selected with the variable \texttt{fbRouting.eMode} (type \texttt{E\_RoutingMode}). It can be changed while the program is running (online):
+\begin{center}\small
+\begin{tabular}{@{}lp{10cm}@{}}
+\toprule
+\textbf{Mode} & \textbf{What it does} \\
+\midrule
+\texttt{Alternate} (0) & Stations 2, 3, 2, 3 alternately (as in the demo). The first target depends on the mover number. If station 2 is busy and 3 is free, the mover goes to 3. \\
+\texttt{ByMover} (1) & Each mover has a fixed station: even ones go to 2, odd ones to 3. \\
+\texttt{FreeStation} (2) & The first free station; alternately if both are busy. \\
+\texttt{ShortestQueue} (3) & The station to which fewer movers are heading (tie $\rightarrow$ station 2). \\
+\texttt{Priority} (4) & A priority mover (movers 1 and 3) goes to station 2, the others to 3. If the preferred station has a queue and the other is free, the mover goes to the other one. \\
+\texttt{Random} (5) & Random. \\
+\bottomrule
+\end{tabular}
+\end{center}
+Adding a new behaviour means a new value in \texttt{E\_RoutingMode} and a new branch in the \texttt{CASE} of the method \texttt{SelectStation} --- without changes in the motion state machine.
+
+\section{Layout of tracks and stations}
+The layout is the same as in the demo project (Starter Kit). It consists of three tracks and six stations (station 6 is task 2). The table measures $960 \times 720$~mm.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.012cm,y=0.012cm,>=stealth,font=\small]
+  \foreach \i in {0,...,3} \foreach \j in {0,...,2}
+    \draw[bkdark!40,fill=bkgray] (\i*240,\j*240) rectangle ++(240,240);
+  \draw[bkorange,line width=1.6pt] (480,120) -- (240,120);
+  \draw[bkorange,line width=1.6pt] (240,120) .. controls (150,120) and (120,150) .. (120,240);
+  \draw[bkorange,line width=1.6pt] (120,240) -- (120,480);
+  \draw[bkorange,line width=1.6pt] (120,480) .. controls (120,570) and (150,600) .. (240,600);
+  \draw[->,bkorange,line width=1.6pt] (240,600) -- (480,600);
+  \draw[green!50!black,line width=1.6pt] (480,600) -- (720,600);
+  \draw[green!50!black,line width=1.6pt] (720,600) .. controls (810,600) and (840,570) .. (840,480);
+  \draw[green!50!black,line width=1.6pt] (840,480) -- (840,240);
+  \draw[green!50!black,line width=1.6pt] (840,240) .. controls (840,150) and (810,120) .. (720,120);
+  \draw[->,green!50!black,line width=1.6pt] (720,120) -- (480,120);
+  \draw[->,bkblue,line width=1.6pt] (600,480) -- (600,240);
+  \draw[dashed,bkdark!70,line width=1pt] (480,600) .. controls (540,600) and (600,540) .. (600,480);
+  \draw[dashed,bkdark!70,line width=1pt] (600,240) .. controls (600,180) and (540,120) .. (480,120);
+  \node[circle,fill=bkdark,text=white,inner sep=2pt] at (120,360) {1};
+  \node[circle,fill=bkdark,text=white,inner sep=2pt] at (600,360) {2};
+  \node[circle,fill=bkdark,text=white,inner sep=2pt] at (840,360) {3};
+  \node[circle,fill=bkdark,text=white,inner sep=2pt] at (480,600) {4};
+  \node[circle,fill=bkdark,text=white,inner sep=2pt] at (480,120) {5};
+  \node[circle,fill=bkdark,text=white,inner sep=2pt] at (240,120) {6};
+  \node[font=\scriptsize,bkorange!80!black] at (300,75) {Track 1};
+  \node[font=\scriptsize,bkblue] at (665,480) {Track 2};
+  \node[font=\scriptsize,green!50!black] at (780,75) {Track 3};
+  \draw[->,thick,bkdark] (-60,-60) -- (90,-60) node[right] {X};
+  \draw[->,thick,bkdark] (-60,-60) -- (-60,90) node[above] {Y};
+\end{tikzpicture}
+\caption{Layout of tracks and stations: 1, 2, 3 --- processing stations, 4 --- branching (switch), 5 --- merging, 6 --- station to be added in task 2 (6 DoF motion). The dashed line marks the transitions created by the system}
+\end{figure}
+
+\podrozdzial{Station positions}
+\begin{center}\small
+\begin{tabular}{@{}clll@{}}
+\toprule
+\textbf{Station} & \textbf{Role} & \textbf{Track} & \textbf{Position X, Y [mm]} \\
+\midrule
+1 & process (rotation +90$^\circ$) & 1 & [120, 360] \\
+2 & process (rotation 180$^\circ$) & 2 & [600, 360] \\
+3 & process (rotation 180$^\circ$) & 3 & [840, 360] \\
+4 & branching (switch) & end of track 1 & [480, 600] \\
+5 & merging & start of track 1 & [480, 120] \\
+6 & task 2: 6 DoF motion (to be added) & 1 & [240, 120] \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\podrozdzial{Where to place the tracks --- points}
+Each track consists of straight segments (\texttt{Line\_Start} $\rightarrow$ \texttt{Line\_End}). The system calculates the corners between segments, so the segments do not meet at one point (a gap of about 30~mm remains). Each track is at least 120~mm away from the table edge. Coordinates in millimetres:
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Track} & \textbf{Segment} & \textbf{Points} \\
+\midrule
+\texttt{Track 1} & 1 & [480, 120] $\rightarrow$ [240, 120] \\
+ & 2 & [120, 240] $\rightarrow$ [120, 480] \\
+ & 3 & [240, 600] $\rightarrow$ [480, 600] \\
+\midrule[0.3pt]
+\texttt{Track 2} & 1 & [600, 480] $\rightarrow$ [600, 240] \\
+\midrule[0.3pt]
+\texttt{Track 3} & 1 & [480, 600] $\rightarrow$ [720, 600] \\
+ & 2 & [840, 480] $\rightarrow$ [840, 240] \\
+ & 3 & [720, 120] $\rightarrow$ [480, 120] \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\podrozdzial{Track connection points}
+Tracks are connected with the relations \textit{Start from Track} (the start of a track joins the end of another) and \textit{End at Track} (the end of a track joins the start of another). At the connection points the system creates smooth transitions itself (dashed line in the figure):
+\begin{center}\small
+\begin{tabular}{@{}lllp{6cm}@{}}
+\toprule
+\textbf{Track} & \textbf{Start from Track} & \textbf{End at Track} & \textbf{Point} \\
+\midrule
+\texttt{Track 1} & --- & --- & --- \\
+\texttt{Track 2} & \texttt{Track 1} & \texttt{Track 1} & switch [480, 600], merge [480, 120] \\
+\texttt{Track 3} & \texttt{Track 1} & \texttt{Track 1} & switch [480, 600], merge [480, 120] \\
+\bottomrule
+\end{tabular}
+\end{center}
+Tracks 2 and 3 therefore start at the end of track 1 (station 4, switch) and end at its start (station 5, merge). No track has \textit{Closed Track} checked. The loop is formed by the connections.
+
+\section{Preparing the project}
+The project is built on the basis of the project from chapter 4 (4 movers, \texttt{maxNumMover} = 4). Differences:
+\begin{enumerate}
+  \item \texttt{maxTrackCount} = 3 in \textit{Library Parameters} of the \texttt{Tc3\_XPlanarStandard} library.
+  \item Add the track objects by hand: right-click \textit{MOTION} $\rightarrow$ \textit{Groups} $\rightarrow$ \textit{Add New Item\ldots}, choose \textit{Planar Track} and name them \texttt{Track1}, \texttt{Track2} and \texttt{Track3}.
+  \item \textit{MOTION} $\rightarrow$ \textit{Groups} contains the objects \texttt{XPlanar}, \texttt{Environment} and \texttt{Track1}, \texttt{Track2} and \texttt{Track3}. The track objects are \textbf{empty} (without geometry from the \textit{Configurator}) --- the code builds the geometry (method \texttt{BuildTrack}), as in the demo project.
+  \item Linking with \textit{Link To PLC\ldots}:
+  \begin{itemize}
+    \item \texttt{XPlanar} $\rightarrow$ \texttt{MAIN.fbMotionSystem.fbXPlanarSystem.group},
+    \item \texttt{Environment} $\rightarrow$ \texttt{MAIN.fbMotionSystem.fbXPlanarSystem.environment},
+    \item \texttt{Track1} $\rightarrow$ \texttt{MAIN.fbMotionSystem.fbTrackStandard[1].stTrackRef}, \texttt{Track2} $\rightarrow$ \texttt{[2]}, \texttt{Track3} $\rightarrow$ \texttt{[3]},
+    \item mover axes $\rightarrow$ \texttt{fbXPlanarMover[n].stMoverRef}.
+  \end{itemize}
+\end{enumerate}
+\uwaga{The track index in the array \texttt{fbTrackStandard} must match the linking (1 = \texttt{Track1}, 2 = \texttt{Track2}, 3 = \texttt{Track3}).}
+
+\podrozdzial{File layout}
+The code is divided into files in the folders \texttt{DUTs} (data types) and \texttt{POUs} (program blocks). Methods are added by right-clicking a function block (\textit{Add} $\rightarrow$ \textit{Method}).
+\zrzutEkranu[0.4\linewidth]{05-stations/project-pou-structure.png}{Folder \texttt{POUs}: \texttt{FB\_MotionSystem} with the methods \texttt{BuildTrack}, \texttt{Cycle}, \texttt{Execute}, \texttt{InitStations}, \texttt{Starting}, \texttt{Startup}; \texttt{FB\_Routing} with the methods \texttt{Release}, \texttt{ReleaseMerge}, \texttt{RequestMerge}, \texttt{Reset}, \texttt{SelectStation}; program \texttt{MAIN}}
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Folder} & \textbf{File} & \textbf{Contents} \\
+\midrule
+\texttt{DUTs} & \texttt{E\_RoutingMode} & enumeration of routing modes \\
+\texttt{DUTs} & \texttt{ST\_Station} & data of one station (track, position) \\
+\texttt{POUs} & \texttt{FB\_Routing} & choice of processing station and merge permission \\
+\texttt{POUs} & \texttt{FB\_MotionSystem} & track building, system start, motion state machine \\
+\texttt{POUs} & \texttt{MAIN} & calling the sequence \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Code}
+\podrozdzial{Data types (DUTs)}
+\podpodrozdzial{E\_RoutingMode}
+Enumeration of routing modes. It is used by \texttt{FB\_Routing} and switched from outside (variable \texttt{fbRouting.eMode}).
+\kod{27}
+\podpodrozdzial{ST\_Station}
+Data of one station: the track it lies on, its X, Y position and distances measured along the track. The station table (\texttt{aStation}) is filled by \texttt{InitStations} and read by \texttt{Execute}.
+\kod{28}
+\podrozdzial{MAIN (PRG)}
+The program waits for \texttt{Startup} and \texttt{Starting} to finish and then in every cycle calls \texttt{Execute} (motion) and \texttt{Cycle} (system refresh). It communicates only with \texttt{FB\_MotionSystem}.
+
+\textbf{Variables:}
+\kod{29}
+\textbf{Code:}
+\kod{30}
+
+\podrozdzial{FB\_MotionSystem (FB)}
+The main block: it contains the XPlanar system, movers, tracks, routing, station table and the state of each mover. All the logic is in its methods.
+
+\textbf{Variables:}
+\kod{31}
+
+\podpodrozdzial{Method Cycle}
+Refreshes the XPlanar system, all movers and tracks; it must be called in every PLC cycle. It is called by \texttt{MAIN} and calls the \texttt{Cycle} methods of the library objects.
+
+\textbf{Variables:}
+\kod{32}
+\textbf{Code:}
+\kod{33}
+
+\podpodrozdzial{Method Startup}
+Waits until the XPlanar system is initialised, registers the movers and tracks in it (\texttt{SetMoverStandard}, \texttt{SetTrackStandard}) and then builds tracks 1, 2 and 3 by calling \texttt{BuildTrack}. Returns TRUE to \texttt{MAIN} when the tracks are ready.
+
+\textbf{Variables:}
+\kod{34}
+\textbf{Code:}
+\kod{35}
+
+\podpodrozdzial{Method BuildTrack}
+Builds one track from points (table \texttt{FB\_TrackTable}), sets the relations \textit{Start from Track}/\textit{End at Track} to track 1, checks the table and calls \texttt{BuildTrackExt}. It is called from \texttt{Startup}; on error it stores \texttt{nErrorID} and \texttt{nErrorStep}.
+
+\textbf{Variables:}
+\kod{36}
+\textbf{Code:}
+\kod{37}
+
+\podpodrozdzial{Method InitStations}
+Fills the station table \texttt{aStation}: for each station it calculates its position along the track and the point to which the mover drives after processing. It is called by \texttt{Starting} at the end, when the tracks are built; the data are read by \texttt{Execute}.
+
+\textbf{Variables:}
+\kod{38}
+\textbf{Code:}
+\kod{39}
+
+\podpodrozdzial{Method Starting}
+Starts the system: reset of movers and tracks, enabling the group and the environment, enabling tracks and movers, adding them to the group and joining the movers to track 1 (\texttt{JoinTrack}). At the end it sets the initial state of the movers (\texttt{nStep}), resets \texttt{fbRouting} and calls \texttt{InitStations}; on error it stores \texttt{nErrorID} and \texttt{nErrorStep}.
+
+\textbf{Variables:}
+\kod{40}
+\textbf{Code:}
+\kod{41}
+
+\podpodrozdzial{Method Execute}
+The motion state machine: each mover has its own step \texttt{nStep} and passes in turn through station 1, the switch (4), station 2 or 3 and the merge (5). After merging the mover returns to station 1. It asks \texttt{fbRouting} where to go (\texttt{SelectStation}) and whether it may enter the merge point (\texttt{RequestMerge}), and takes the motion targets from \texttt{aStation}. On the first lap a mover that is already past station 1 at start skips it (\texttt{bSkipS1}).
+
+\textbf{Variables:}
+\kod{44}
+\textbf{Code:}
+\kod{45}
+
+\podrozdzial{FB\_Routing (FB)}
+The routing block: it remembers the mode (\texttt{eMode}), the counters of movers assigned to stations 2 and 3 and the permission to enter the merge point. It does not control motion: it only answers the questions asked by \texttt{Execute}.
+
+\textbf{Variables:}
+\kod{46}
+
+\podpodrozdzial{Method SelectStation}
+Chooses the processing station (2 or 3) for a mover that has left station 1, according to the mode \texttt{eMode}, and increments the counter of that station. It is called by \texttt{Execute} (step 30), which stores the result in \texttt{nDest}.
+
+\textbf{Variables:}
+\kod{47}
+\textbf{Code:}
+\kod{48}
+
+\podpodrozdzial{Method Release}
+Decrements the station counter when a mover leaves it after processing. It is called by \texttt{Execute} (step 60).
+
+\textbf{Variables:}
+\kod{49}
+\textbf{Code:}
+\kod{50}
+
+\podpodrozdzial{Method RequestMerge}
+Gives permission to enter the merge point (station 5) to only one mover at a time; the others wait. It is called by \texttt{Execute} (step 60) until it receives TRUE.
+
+\textbf{Variables:}
+\kod{51}
+\textbf{Code:}
+\kod{52}
+
+\podpodrozdzial{Method ReleaseMerge}
+Returns the permission when the mover has entered track 1, so that the next one can enter. It is called by \texttt{Execute} (step 61).
+
+\textbf{Variables:}
+\kod{53}
+\textbf{Code:}
+\kod{54}
+
+\podpodrozdzial{Method Reset}
+Clears the station counters and the merge permission. It is called by \texttt{Starting} at every system start.
+
+\textbf{Variables:}
+\kod{55}
+\textbf{Code:}
+\kod{56}
+
+\podrozdzial{Steps of the motion state machine}
+\begin{center}\small
+\begin{tabular}{@{}lp{10.5cm}@{}}
+\toprule
+\textbf{Step \texttt{nStep}} & \textbf{What happens} \\
+\midrule
+10--11 & Station 1: the mover drives to the station position (first lap: a mover past station 1 skips it). \\
+20--21 & Station 1: rotation by 90$^\circ$ (process). \\
+30 & Routing: \texttt{SelectStation} chooses station 2 or 3. \\
+31--32 & Leaving station 1 towards the switch. \\
+33 & Station 4: the mover is taken over when it approaches the switch (radius 300~mm). \\
+40--41 & Station 4: the mover drives onto the track of the chosen station and on to it; the system picks the branch. \\
+50--51 & Station 2 or 3: rotation by 180$^\circ$ (process). \\
+60 & Station 5: merge permission, release of the processing station, driving onto track 1. \\
+61 & The mover is on track 1: permission returned, lap count +1, back to step 10. \\
+900 & Motion error (\texttt{nErrorID}). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Beckhoff documentation}
+\begin{itemize}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/9244773515.html}{TF5430 TwinCAT 3 Planar Motion --- Introduction}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/10789602827.html}{Example: Following a Planar mover through a Track Network}
+\end{itemize}

@@ -1,0 +1,4 @@
+METHOD Cycle
+VAR
+    i : UDINT;
+END_VAR

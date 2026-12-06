@@ -1,0 +1,27 @@
+\begin{tikzpicture}[x=0.02cm,y=0.02cm,>={Stealth[length=1.5mm]}]
+        \begin{scope}[xshift=8.4cm,yshift=1.0cm]
+            \filldraw[fill=blue!35,fill opacity=0.3,draw=blue!60!black,very thick] (0,0) rectangle (155,155);
+            \begin{scope}[shift={(15.83,15.83)}]
+                \foreach \x/\y/\w/\h/\o in {0/0/40/80/v, 43.33/0/80/40/h, 83.33/43.33/40/80/v, 0/83.33/80/40/h} {
+                    \filldraw[fill=teal!45,draw=teal!60!black] (\x,\y) rectangle ++(\w,\h);
+                    \if v\o
+                        \foreach \m in {5,15,25,35} {\draw[teal!60!black] ({\x+\m},\y) -- ++(0,\h);}
+                    \else
+                        \foreach \m in {5,15,25,35} {\draw[teal!60!black] (\x,{\y+\m}) -- ++(\w,0);}
+                    \fi
+                }
+                \draw[thin] (0,-3) -- (0,-12); \draw[thin] (40,-3) -- (40,-12);
+                \draw[<->] (0,-9) -- (40,-9) node[midway,below=0pt] {40};
+                \draw[thin] (-3,0) -- (-12,0); \draw[thin] (-3,80) -- (-12,80);
+                \draw[<->] (-9,0) -- (-9,80) node[midway,left=0pt] {80};
+            \end{scope}
+            \draw[thin] (0,159) -- (0,180); \draw[thin] (155,159) -- (155,180);
+            \draw[<->] (0,174) -- (155,174) node[midway,fill=white,inner sep=1pt] {155};
+            \draw[thin] (15.83,159) -- (15.83,166); \draw[thin] (139.16,159) -- (139.16,166);
+            \draw[<->] (15.83,163) -- (139.16,163);
+            \node[fill=white,inner sep=1pt,font=\scriptsize] at (77.5,156) {123};
+            \draw[thin] (159,0) -- (180,0); \draw[thin] (159,155) -- (180,155);
+            \draw[<->] (174,0) -- (174,155) node[midway,fill=white,inner sep=1pt,rotate=90] {155};
+\node[align=center] at (77.5,-40) {4 macierze Halbacha\\po 5 magnesów};
+\end{scope}
+\end{tikzpicture}

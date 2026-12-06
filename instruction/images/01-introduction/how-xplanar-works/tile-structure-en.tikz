@@ -1,0 +1,45 @@
+    \begin{tikzpicture}[scale=0.78,>={Stealth[length=1.5mm]}]
+        \begin{scope}
+            \foreach \sx/\sy/\n in {0/2/1,2/2/2,0/0/3,2/0/4} {
+                \filldraw[fill=orange!15,draw=bkdark,thick] (\sx,\sy) rectangle ++(2,2);
+                \foreach \k in {1,2} {\draw[gray,dashed] ({\sx+\k*2/3},\sy) -- ++(0,2);}
+                \node[font=\small\bfseries] at ({\sx+1},{\sy+1}) {\n};
+            }
+            \draw[very thick] (0,0) rectangle (4,4);
+            \draw[<->] (0,-0.3) -- (4,-0.3) node[midway,fill=white,inner sep=1pt] {240\,mm};
+            \draw[<->] (-0.3,2) -- (-0.3,4) node[midway,fill=white,inner sep=1pt,rotate=90] {120\,mm};
+            \node[align=center] at (2,-1.2) {\textbf{a)} tile: 4 sectors,\\3 segments in each};
+        \end{scope}
+        \begin{scope}[xshift=5.6cm]
+            \foreach \k/\d/\lab in {3/h/{layer 4 (X)},2/v/{layer 3 (Y)},1/h/{layer 2 (X)},0/v/{layer 1 (Y)}} {
+                \pgfmathsetmacro{\ox}{\k*0.5}
+                \pgfmathsetmacro{\oy}{\k*0.75}
+                \if v\d
+                    \filldraw[fill=brown!15,draw=bkdark] (\ox,\oy) rectangle ++(2.4,2.4);
+                    \foreach \s in {0,1,2} {\foreach \c in {0,...,5} {\draw[brown!60!black] ({\ox+\s*0.8+(\c+0.5)*0.8/6},\oy) -- ++(0,2.4);}}
+                    \foreach \s in {1,2} {\draw[very thick] ({\ox+\s*0.8},\oy) -- ++(0,2.4);}
+                \else
+                    \filldraw[fill=orange!20,draw=bkdark] (\ox,\oy) rectangle ++(2.4,2.4);
+                    \foreach \s in {0,1,2} {\foreach \c in {0,...,5} {\draw[orange!70!black] (\ox,{\oy+\s*0.8+(\c+0.5)*0.8/6}) -- ++(2.4,0);}}
+                    \foreach \s in {1,2} {\draw[very thick] (\ox,{\oy+\s*0.8}) -- ++(2.4,0);}
+                \fi
+                \draw[very thick] (\ox,\oy) rectangle ++(2.4,2.4);
+                \draw[gray] ({\ox+2.4},{\oy+0.3}) -- (4.15,{\oy+0.3}) node[anchor=west,text=bkdark] {\lab};
+            }
+            \node[align=center] at (1.6,-1.2) {\textbf{b)} layers of one sector\\(alternating directions)};
+        \end{scope}
+        \begin{scope}[xshift=13.4cm]
+            \filldraw[fill=brown!15,draw=bkdark,very thick] (0,0) rectangle (2.4,4);
+            \foreach \c/\ph/\dir in {0/U+/1,1/W\textminus/-1,2/V+/1,3/U\textminus/-1,4/W+/1,5/V\textminus/-1} {
+                \filldraw[fill=brown!60,draw=brown!60!black] ({0.1+\c*0.4},0.2) rectangle ++(0.2,3.6);
+                \node[font=\scriptsize,anchor=west,rotate=90] at ({0.2+\c*0.4},4.05) {\ph};
+                \ifnum\dir=1
+                    \draw[->,red!70!black,thick] ({0.2+\c*0.4},1.5) -- ++(0,1);
+                \else
+                    \draw[->,red!70!black,thick] ({0.2+\c*0.4},2.5) -- ++(0,-1);
+                \fi
+            }
+            \draw[<->] (0,-0.3) -- (2.4,-0.3) node[midway,fill=white,inner sep=1pt] {40\,mm};
+            \node[align=center] at (1.2,-1.2) {\textbf{c)} segment: 6 conductors,\\three-phase};
+        \end{scope}
+    \end{tikzpicture}

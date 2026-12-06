@@ -1,0 +1,397 @@
+\chapter{Introduction}
+
+\section{Hazards and safety guidelines}\label{sec:zagrozenia}
+Before working with the stand, read about the hazards associated with the XPlanar system.
+
+\podrozdzial{Handling the XPlanar system}
+\ostrzezenia{
+  \item \textbf{Magnetic fields.} Magnetic fields can endanger people with pacemakers, implants and defibrillators, and can damage data carriers and electronics. Keep your distance from magnetic parts.
+  \item \textbf{Strong permanent magnets.} The mover magnets act even when the power is off. Attraction to metal or to other magnets can crush fingers and cause splinters.
+  \item \textbf{Workplace.} The stand must be free of metals and magnetic materials. Take a mover out of its transport protection only when necessary.
+  \item \textbf{Do not reach under a mover.} Reaching under a mover can crush your fingers. Remove movers one at a time.
+}
+
+\notice{Tools and tile}{The magnets can attract tools. Before work, check the tile surface for damage and foreign objects.}
+
+\podrozdzial{Electrics and handling}
+\begin{itemize}
+  \item Do not use damaged components, and observe the storage, transport and operating conditions.
+  \item Transport and store components in their original or non-conductive packaging.
+  \item Do not remove components from the products.
+  \item Work without rushing and keep the stand tidy.
+\end{itemize}
+
+\notice{Sources}{Beckhoff, \href{https://infosys.beckhoff.com/content/1033/xplanar_ba/index.html}{XPlanar APS4322 Operating Instructions}, including the chapters \href{https://infosys.beckhoff.com/content/1033/xplanar_ba/16228568715.html}{Safety pictograms}, \href{https://infosys.beckhoff.com/content/1033/xplanar_ba/16228504203.html}{Before operation}, \href{https://infosys.beckhoff.com/content/1033/xplanar_ba/18432527243.html}{Installing the movers} and \href{https://infosys.beckhoff.com/content/1033/xplanar_ba/20777562507.html}{Disassembly}.}
+
+\section{About the laboratory}\label{sec:opis-autora}
+\podrozdzial{What XPlanar is and what it is used for}
+XPlanar is a planar transport system with magnetic levitation: movers (planar actuators) hover above tiles with coils and move without mechanical contact. It is used to carry products between the stations of a machine. Each mover travels independently and can rotate and tilt, so one line can handle different products without retooling.
+
+It is used mostly where cleanliness matters: in pharmaceuticals, the food industry and laboratories (for example in DNA research). Contact-free motion produces no abrasion and needs no lubricants, and the smooth tiles are easy to clean.
+
+The platform is not yet fully mature. Some functions do not work perfectly, and their behaviour may change with software updates. Keep this in mind during the exercises.
+
+\podrozdzial{Goal of the laboratory}
+The laboratory has three goals:
+\begin{itemize}
+  \item to introduce the capabilities of the system and show how to build an intra-machine transport stand,
+  \item to introduce the specifics of PLC work based on \textbf{ST} (\textit{Structured Text}), which increasingly replaces classic LD and FBD,
+  \item to show how quickly complex axis systems can be built with TwinCAT, not only with XPlanar, and to introduce the specifics of work in Industry~4.0.
+\end{itemize}
+
+\podrozdzial{Guidelines for students}
+\begin{itemize}
+  \item The tasks are listed at the beginning of each chapter. Most of them are solved together within the chapter, and additional tasks appear in places.
+  \item Most of the code is available on GitHub, and students may use generative AI. The goal of the laboratory is not writing code on top of libraries that keep changing, nor memorising every method of the XPlanar library. The goal is to understand the operation of the machine as a whole: the problems PLC programming creates, ways around them, and the influence of the physical limitations of XPlanar on the process \textit{flow}. This lets you focus on automating the whole stand and on a deep understanding of its limitations rather than on the code itself.
+\end{itemize}
+
+\section{How XPlanar works and what it can do}
+\podrozdzial{How it works}
+XPlanar consists of stator tiles, movers and an industrial computer. The tiles are joined edge to edge into any layout, and independently controlled movers hover above the whole surface. A tile contains coils, power electronics, a power supply and position sensors, so it is a fully integrated drive.
+
+The \textbf{mover} is passive: it has only permanent magnets enclosed in an aluminium housing, arranged as Halbach arrays. This arrangement concentrates the magnetic field on the tile side and almost cancels it on the other side (fig.~\ref{fig:mover}a). A mover has four arrays of five magnets each, rotated by 90\textdegree\ relative to each other (fig.~\ref{fig:mover}b), so the mover can be pushed along the X and Y axes, lifted and rotated.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[b]{0.64\linewidth}\centering
+    \input{images/01-introduction/how-xplanar-works/halbach-array-en.tikz}\\[0.2em]a) Halbach array
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.34\linewidth}\centering
+    \input{images/01-introduction/how-xplanar-works/mover-magnets-en.tikz}\\[0.2em]b) magnets in the mover (mm)
+  \end{minipage}
+  \caption{Mover magnets: arrows show the direction of magnetisation, blue lines the field lines}
+  \label{fig:mover}
+\end{figure}
+
+A \textbf{tile} measures 240\,\texttimes\,240\,mm and is divided into four independently controlled sectors. A sector consists of several layers of flat conductors laid alternately along the X and Y axes, and each layer is divided into three segments of 40\,mm. A segment has six conductors fed by three phases (U, V, W). The current in the conductors, together with the field of the magnets, produces the force that lifts and moves the mover (fig.~\ref{fig:tile}).
+
+\begin{figure}[H]
+  \centering
+  \input{images/01-introduction/how-xplanar-works/tile-structure-en.tikz}
+  \caption{Tile structure: a) four sectors, b) conductor layers in a sector, c) one segment}
+  \label{fig:tile}
+\end{figure}
+
+There are always more active coils under a mover than needed to produce force and torque in six degrees of freedom. The software chooses the currents so that the mover receives the commanded force regardless of its position over the coils. The mover position is measured by Hall sensors in the tile. Collision avoidance between movers is handled by software that plans the path of each mover with the paths of the others taken into account.
+
+\section{Control cabinet}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{01-introduction/control-cabinet/cabinet-annotated-instruction.jpg}
+  \caption{Control cabinet with numbered components}
+  \label{fig:cabinet-annotated}
+\end{figure}
+The detailed wiring diagram of the cabinet is in appendix~\ref{sec:schemat-okablowania}.
+
+{\large
+\begin{itemize}[leftmargin=2em,labelsep=0.6em,itemsep=0.35em]
+  \szafaPoz{1}{\href{https://www.beckhoff.com/cx2500-0060}{Extension module}}{additional Ethernet ports of the computer}{-CO1}
+  \szafaPoz{2}{\href{https://www.beckhoff.com/cx2062}{Industrial PC (IPC)}}{control unit: Windows 10 IoT and the TwinCAT~3 runtime}{-A1}
+  \szafaPoz{3}{\href{https://www.beckhoff.com/cx2100-0014}{Computer power supply with display}}{24~V supply of the computer and the modules attached to it}{-A2}
+  \szafaPoz{4}{\href{https://www.beckhoff.com/el9222-9482}{Electronic fuse 24~V}}{overcurrent protection of two 24~V circuits}{-ST1}
+  \szafaPoz{5}{\href{https://www.beckhoff.com/el9222-6600}{Electronic fuse 24~V, adjustable}}{overcurrent protection of two 24~V circuits, current adjustable up to 4~A}{-ST2}
+  \szafaPoz{6}{\href{https://www.beckhoff.com/ps2001-2405-0000}{Power supply 24~V, 5~A}}{24~V~DC from the 230~V~AC mains}{-G1}
+  \szafaPoz{7}{\href{https://www.beckhoff.com/ps2001-2410-0000}{Power supply 24~V, 10~A}}{24~V~DC from the 230~V~AC mains}{-G2}
+  \szafaPoz{8}{Relay}{disconnects the control circuit when the STOP button is pressed}{-K1}
+  \szafaPoz{9}{\href{https://sieportal.siemens.com/en-ww/products-services/detail/5SY4116-7}{Circuit breaker}}{protection of the 230~V supply (C16)}{-F1}
+  \szafaPoz{10}{Terminal block}{distribution of the 230~V supply (L, N, PE)}{-X}
+  \szafaPoz{11}{\href{https://www.ebmpapst.com/us/en/products/compact-fans/axial-compact-fans/p/000000000008414NGL.html}{Fan}}{cabinet ventilation, 24~V~DC}{-M1}
+  \szafaPoz{12}{\href{https://www.eaton.com/de/de-de/skuPage.225528.html}{STOP button}}{stops the stand}{-S1}
+  \szafaPoz{13}{Network cables}{EtherCAT and Ethernet connections}{-WA, -WC}
+  \szafaPoz{14}{RJ45 feed-through}{Ethernet connector in the cabinet wall}{-WA1.1}
+  \szafaPoz{15}{Earthing}{protective conductor of the cabinet door}{PE}
+\end{itemize}
+}
+
+\section{TwinCAT XAE Shell environment}
+\uwaga{How to install TwinCAT on your own computer is described in appendix \hyperref[sec:instalacja]{\ref*{sec:instalacja}~\textit{Installing the TwinCAT environment}}.}
+TwinCAT 3 projects are created in \textbf{TcXaeShell 64-bit} (version 7.21.11, based on Visual Studio 2022) together with \textbf{TwinCAT XAE 4026.27}.
+
+\podrozdzial{Opening the demo project}
+The code is available on GitHub: \href{https://github.com/Cingciong/xplanar-aps9001-starter-kit-lab-course}{github.com/Cingciong/xplanar-aps9001-starter-kit-lab-course}. Open the folder \texttt{topics/T01\_introduction/demo}.
+
+Open the project as an \texttt{.sln} (\textit{solution}) file in \textbf{TwinCAT XAE Shell 64-bit}.
+\zrzutEkranu[0.3\linewidth]{01-introduction/tcxaeshell-environment/tcxaeshell-start-menu-icon.png}{The \textit{TwinCAT XAE Shell 64-bit} icon}
+
+\podrozdzial{Main window}
+The main window consists of the menu bar and toolbar, the Solution Explorer with the project tree, the editor area in which selected project elements are opened, and auxiliary windows (including Error List and Output).
+\podrozdzial{Menu bar and toolbar}
+\zrzutEkranu[0.95\linewidth]{01-introduction/tcxaeshell-environment/tcxaeshell-toolbar.png}{TcXaeShell editor --- menu bar and toolbar}
+
+Toolbar elements we will use (from the left):
+\begin{enumerate}
+  \item \textbf{TwinCAT version selection} used for communication, followed by the \textit{Active version},
+\zrzutEkranu[0.3\linewidth]{01-introduction/tcxaeshell-environment/list-twincat-version.png}{List of TwinCAT versions}
+  \item \textbf{Activate Configuration} \ikona{01-introduction/tcxaeshell-environment/icon-activate-configuration.png} --- downloads the project configuration to the selected target,
+  \item \textbf{Run Mode} \ikona{01-introduction/tcxaeshell-environment/icon-run-mode.png} and \textbf{Config Mode} \ikona{01-introduction/tcxaeshell-environment/icon-config-mode.png} --- switch the runtime mode (green --- Run, blue --- Config),
+  \item \textbf{active project} (e.g.\ \texttt{T01\_demo\_HW}) --- drop-down list of the TwinCAT projects in the solution,
+\zrzutEkranu[0.3\linewidth]{01-introduction/tcxaeshell-environment/list-active-project.png}{List of the active TwinCAT project}
+  \item \textbf{target} (\texttt{<Local>}) --- the system on which the project runs; \textit{Choose Target System} opens the controller selection,
+\zrzutEkranu[0.4\linewidth]{01-introduction/tcxaeshell-environment/list-target.png}{List of targets}
+  \item \textbf{PLC project} (\texttt{SK12\_StarterkitApplicationPLC\_V3}) --- the PLC project to which \textit{Login}, \textit{Start} and \textit{Stop} apply.
+\zrzutEkranu[0.35\linewidth]{01-introduction/tcxaeshell-environment/list-plc-project.png}{List of PLC projects}
+\end{enumerate}
+
+\podpodrozdzial{PLC online toolbar --- reset and writing variables}
+After logging in to the PLC, the toolbar offers buttons that control the program.
+\zrzutEkranu[0.45\linewidth]{03-motion/plc-toolbar/plc-online-toolbar.png}{PLC online toolbar}
+\begin{itemize}
+  \item \textbf{Reset cold} \ikona{03-motion/plc-toolbar/icon-reset-cold.png} --- variables return to their initial values (only \texttt{PERSISTENT} variables are kept), the program stays on the controller and is stopped. Click \textit{Start} after the reset. Useful when the program is stuck, e.g.\ after an \textit{enable} error.
+  \item \textbf{Reset origin} \ikona{03-motion/plc-toolbar/icon-reset-origin.png} --- removes the program from the controller together with all variables, including \texttt{PERSISTENT} ones. You then have to log in again and download the program.
+  \item \textbf{Write values} (\textit{Ctrl+F7}) --- writes the prepared values (\textit{Prepared value}) to the variables once. The program may overwrite them immediately.
+  \item \textbf{Force values} (\textit{F7}) --- forces the prepared values in every cycle until they are released.
+  \item \textbf{Unforce values} (\textit{Alt+F7}) --- releases forced variables; from then on the program sets their values again. Always release forced variables after testing.
+\end{itemize}
+
+\podrozdzial{Solution Explorer}
+Solution Explorer divides the project into the parts SYSTEM, MOTION, PLC, SAFETY, C++, VISION, ANALYTICS and I/O. In the laboratory we use SYSTEM, MOTION, I/O and PLC.
+
+\podpodrozdzial{SYSTEM}
+SYSTEM is the configuration of the control computer on which the project runs.
+
+\zrzutEkranu[0.4\linewidth]{01-introduction/project-parts/solution-explorer-system.png}{Solution Explorer --- SYSTEM}
+
+\textbf{License} --- TwinCAT licences.
+
+\textbf{Real-Time} --- this tab defines which processor cores are used.
+
+\zrzutEkranu[0.95\linewidth]{01-introduction/project-parts/solution-explorer-system-realtime.png}{Solution Explorer --- SYSTEM, Real-Time (Settings)}
+
+TwinCAT shares the \textit{shared} cores with Windows, and \textit{Core Limit} defines what part of the core time TwinCAT may use. \textit{Isolated} cores are assigned exclusively to TwinCAT, and Windows does not use them. After changing the parameters, save the configuration (\textit{Set on Target}).
+
+\textbf{TcCOM Objects} --- the objects that contain the XPlanar system. The \texttt{XPlanar} object contains:
+\begin{itemize}
+  \item \texttt{Part1} --- the tiles on which the movers travel,
+  \item \texttt{Area1} --- the motion area, i.e.\ the defined environment in which the movers may move,
+  \item the movers, named by their \textbf{BTN} number (e.g.\ \texttt{0000kyte}).
+\end{itemize}
+BTN (\textit{Beckhoff Traceability Number}) is the serial number of a mover printed on its sticker. A mover is only a magnet, so it is identified by its bumper (black frame); thanks to the BTN the system knows which mover is which object in the project.
+
+\podpodrozdzial{MOTION}
+\texttt{XPlanar MC Project} contains the motion objects, which mediate between the PLC program and the real world.
+
+\zrzutEkranu[0.5\linewidth]{01-introduction/project-parts/solution-explorer-motion.png}{Solution Explorer --- MOTION}
+
+It consists of:
+\begin{itemize}
+  \item \texttt{Axes} --- one object per mover. An axis is linked to the mover object in TcCOM and to PLC variables: \texttt{PlcToMc} (commands) and \texttt{McToPlc} (states and position).
+  \item \texttt{Groups} --- the \textbf{XPlanar} group checks collisions between movers, tracks and the environment; \textbf{Environment} is the tile surface, i.e.\ the motion area; the \textbf{tracks} \textit{Track1--3} are defined mover routes.
+\end{itemize}
+Only the mover axes have a counterpart in hardware. The group, Environment and tracks exist purely in software.
+
+\podpodrozdzial{I/O}
+I/O describes the physical devices and the connections between them and the rest of the project.
+
+\zrzutEkranu[0.4\linewidth]{01-introduction/project-parts/solution-explorer-io.png}{Solution Explorer --- I/O}
+\zrzutEkranu[0.6\linewidth]{01-introduction/project-parts/solution-explorer-io-mappings.png}{Solution Explorer --- I/O, Mappings}
+
+I/O contains:
+\begin{itemize}
+  \item three EtherCAT devices: Device 1, Device 2 and Device 3,
+  \item in Device 1 the EK1200 coupler,
+  \item in Device 2 the APS4322-7000 terminals number 5, 7, 9, 11, 13 and 15, i.e.\ XPlanar tiles,
+  \item in Device 3 the APS4322-7000 terminals number 17, 19, 21, 23, 25 and 27, also tiles,
+  \item a USB device: Device 6,
+  \item Mappings, i.e.\ links between the PLC object and I/O and the NC/MOTION objects. The mover objects 0000kyte, 0000kyto, 0000kytm and 0000kytn are linked to their objects, and Context, XPlanar, Environment and Track1--3 to the PLC project instance.
+\end{itemize}
+
+\podrozdzial{TwinCAT icon in the system tray}
+The menu of the TwinCAT icon in the system tray lets you, among other things, start the environment, start or restart the runtime, switch it to Config mode and open the ADS router settings. The runtime state is shown by the icon colour: blue --- Config, green --- Run.
+
+\zrzutEkranu[0.4\linewidth]{01-introduction/tcxaeshell-environment/tcxaeshell-system-tray.png}{Menu of the TwinCAT icon in the system tray}
+
+\section{Demo code}
+\zrzutEkranu[0.4\linewidth]{01-introduction/demo-code-sk12/solution-explorer-plc.png}{Solution Explorer --- PLC}
+
+In this project we focus only on the folder \texttt{2\_Application}.
+
+\podrozdzial{Basics of PLC programming}
+The programming language is \textbf{ST} (\textit{Structured Text}).
+
+\textbf{Rules.} Because this is a PLC, the program runs \textbf{cyclically}, as in ladder or function block languages: the task \texttt{PlcTask} calls the main program in every cycle (here every 10 ms). The code therefore must not wait in a loop; long operations are split into steps of a state machine (\texttt{CASE}) executed in successive cycles. In addition:
+\begin{itemize}
+  \item a variable is declared before use, in a \texttt{VAR \ldots END\_VAR} block, with a type and an optional initial value,
+  \item a statement ends with a semicolon; assignment is \texttt{:=}, comparison is \texttt{=}.
+\end{itemize}
+
+\textbf{Program Organization Units (POU).} A program consists of organization units, which are added in Solution Explorer:
+\begin{itemize}
+  \item \textbf{Program} --- a unit called directly by a task; there is one instance and it keeps its state between cycles,
+  \item \textbf{Function Block} --- a unit with its own memory: we create instances of it, and each remembers its state. It can have methods and properties, inherit from another block and implement interfaces,
+  \item \textbf{Function} --- a unit without memory that returns the same result for the same arguments,
+  \item \textbf{Method} --- a function belonging to a function block or program, called on its instance, with access to its variables,
+  \item \textbf{Property} --- looks like a block variable from outside, but reading and writing are performed by code (\textit{Get} and \textit{Set}),
+  \item \textbf{Action} --- an additional piece of code of a block or program, without its own arguments, working on its variables,
+  \item \textbf{Interface} --- a list of methods and properties without code; a block that implements it must contain them, so different blocks can be treated alike,
+  \item \textbf{DUT} (\textit{Data Unit Type}) --- definition of a custom data type: structure, enumeration or alias,
+  \item \textbf{GVL} (\textit{Global Variable List}) --- a list of global variables and constants available in the whole project.
+\end{itemize}
+
+\textbf{Naming conventions.} Variable names have a prefix denoting the type: \texttt{b} --- \texttt{BOOL}, \texttt{n} --- integer, \texttt{f} --- floating point, \texttt{s} --- \texttt{STRING}, \texttt{fb} --- function block instance, \texttt{ip} --- interface. Types and lists have a prefix for their kind: \texttt{FB\_}, \texttt{ST\_} (structure), \texttt{E\_} (enumeration), \texttt{I\_} (interface), \texttt{GVL\_}; global constants start with \texttt{gc\_}.
+
+\podrozdzial{The program}
+\zrzutEkranu[0.4\linewidth]{01-introduction/demo-code-sk12/solution-explorer-plc-code.png}{Solution Explorer --- PLC, application code}
+
+\begin{itemize}
+  \item \texttt{Machine} --- \texttt{FB\_MotionSystem} is the main state machine of the system: stop, reset, preparation and operation. During preparation it checks the tile power supply, detects and identifies the movers, determines their orientation, enables them and puts them on the tracks. \texttt{FB\_MoverTarget} sends movers to given positions,
+  \item \texttt{Mover} --- \texttt{FB\_ApplicationMover} is the application object of one mover: in every cycle it calls the standard mover object and provides its position to the visualization,
+  \item \texttt{Station} --- \texttt{FB\_StationBase} is the common base of five stations. Each station is a state machine with the methods \texttt{Init}, \texttt{Clear} and \texttt{Process}: it waits for a mover, sends it to the processing position, performs its process, chooses the next station and sends the mover away along the track. The names of stations 4 and 5 (\texttt{SW\_Separate}, \texttt{SW\_Merge}) indicate splitting and merging of tracks,
+  \item \texttt{Tracks} --- \texttt{FB\_TrackBase} and three track segments that inherit from it; the \texttt{Initialize} method builds the table of track points,
+  \item \texttt{GVL\_Application} --- application constants: 4 movers, 3 tracks and 5 stations.
+\end{itemize}
+
+\podrozdzial{References}
+\zrzutEkranu[0.4\linewidth]{01-introduction/demo-code-sk12/solution-explorer-plc-references.png}{Solution Explorer --- PLC, References}
+
+References are the libraries attached to the project: ready-made blocks and types used by the program. Among others we use \texttt{Tc3\_XPlanarStandard}, which Beckhoff does not distribute publicly. It lets the program be written at a higher level of abstraction: instead of low-level motion commands we use ready-made system and mover objects, e.g.\ the call \texttt{std.cycle()}.
+
+\podrozdzial{Inputs and Outputs links}
+\zrzutEkranu[0.8\linewidth]{01-introduction/demo-code-sk12/solution-explorer-plc-instance-links.png}{Solution Explorer --- PLC instance (Inputs, Outputs)}
+
+The PLC project instance has two lists of variables exchanged with the rest of the system in every task cycle. \textbf{PlcTask Inputs} are data entering the PLC, as well as statuses from MOTION (\texttt{MCTOPLC}) for the Environment, the group, four movers and three tracks. \textbf{PlcTask Outputs} are data leaving the PLC: commands for four movers (\texttt{PLCTOMC}). A \textbf{link} connects a PLC variable with a variable on the other side, e.g.\ an axis in MOTION. Thanks to it, values are copied automatically in every cycle and the PLC can control the movers. The coils (input variables) in the program are declared as inputs (\texttt{AT \%I*}), i.e.\ without a fixed address, which is assigned only by the link.
+
+\section{Running the project}
+\uwaga{Running the simulation on a private computer requires the steps from appendix \hyperref[sec:instalacja]{\ref*{sec:instalacja}~\textit{Installing the TwinCAT environment}}.}
+\podrozdzial{Operation modes: Normal, BasicSimulation, AdvancedSimulation}
+The mode is set in the XPlanar object: \texttt{SYSTEM} $\rightarrow$ \texttt{TcCOM Objects} $\rightarrow$ \texttt{XPlanar} $\rightarrow$ \texttt{Parameter (Init)} $\rightarrow$ \texttt{OperationMode}.
+
+\zrzutEkranu[0.9\linewidth]{01-introduction/running-the-project/tccom-xplanar-parameter-init-operationmode.png}{XPlanar object --- Parameter (Init), selecting OperationMode}
+
+\begin{center}\small
+\begin{tabular}{@{}p{2.7cm}p{3.2cm}p{4.1cm}p{4.4cm}@{}}
+\toprule
+\textbf{Mode} & \textbf{Hardware} & \textbf{Real time} & \textbf{Computations}\\
+\midrule
+\texttt{Normal} & required & required & real system\\
+\midrule[0.3pt]
+\texttt{BasicSimulation} & runs on a computer & need not be met, can be simulated on one core & simulated mover motion without computing currents and feedback\\
+\midrule[0.3pt]
+\texttt{Advanced-\allowbreak Simulation} & simulation on a PLC without the motion itself & required, task layout as in the real configuration & current and feedback computation active, closer to \texttt{Normal} mode\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\podrozdzial{Initial positions of the movers}\label{sec:ustawienie-poczatkowe}
+All tasks use the initial positions of four movers in the corners of the table (fig.~\ref{fig:ustawienie-poczatkowe}). The exact $X$ and $Y$ position and its small error are not important for the exercises. What matters is the rotation of the mover about its own axis, the parameter $C$: according to the mover specification it must not exceed $10^\circ$. Rotation by a larger angle is possible only at designated points of the table.
+
+\begin{figure}[H]
+\centering
+\input{images/02-configuration/start-positions/initial-positions.tikz}
+\caption{Initial positions of the four movers}
+\label{fig:ustawienie-poczatkowe}
+\end{figure}
+
+\podrozdzial{Running in Normal mode on the PLC}
+\texttt{Normal} mode is operation with real hardware on the XPlanar controller.
+\begin{enumerate}
+  \item Choose normal operation.
+  \item Select the target: the XPlanar controller (e.g.\ \texttt{CX-94E797}).
+  \item Check that \texttt{OperationMode} is \texttt{Normal}.
+  \item Check that the I/O devices are \textit{enabled}.
+  \item Make sure the movers are standing on the tiles.
+  \item Run \textit{Activate Configuration}, log in to the PLC and start the program.
+  \item Operate the machine from the visualization: Start, Stop, entering the Execute state.
+\end{enumerate}
+
+\podpodrozdzial{Visualization}\phantomsection\label{sec:wizualizacja}
+The visualization is an operator screen stored in the PLC project. It is located in \texttt{PLC} $\rightarrow$ \texttt{SK12\_StarterkitApplicationPLC\_V3} $\rightarrow$ \texttt{VISU} $\rightarrow$ \texttt{Visualization}.
+\begin{enumerate}
+  \item Double-click \texttt{Visualization} --- the \textit{Visualization} tab opens in the editor area.
+  \item The visualization works only after logging in to the PLC (\textit{Login}) and starting the program (\textit{Start}). Before that you only see its design, without current values.
+  \item The visualization shows the tiles and movers (M1--M4) and the buttons for controlling the machine.
+\end{enumerate}
+
+\podpodrozdzial{XPlanar Environment View}\phantomsection\label{sec:environmentview}
+\textit{XPlanar Environment View} is a view of the tiles and movers built into TwinCAT. It works independently of the PLC visualization, so it can also be used in a project without one.
+\zrzutEkranu[0.6\linewidth]{01-introduction/running-the-project/twincat-menu-mc3-environment-view.png}{TwinCAT menu --- MC3 $\rightarrow$ XPlanar Environment View}
+\begin{enumerate}
+  \item From the menu bar choose \textit{TwinCAT} $\rightarrow$ \textit{MC3} $\rightarrow$ \textit{XPlanar Environment View}.
+  \item The window shows the current position of the movers when the configuration is active and the program is running.
+\end{enumerate}
+When working with the machine this is an additional check: \textbf{the mover motion in Environment View should match the motion on the real XPlanar}. A difference means that the position in the controller does not agree with the real one, e.g.\ after a mover was moved by hand or when movers are assigned incorrectly.
+
+\podrozdzial{Running in simulation}\phantomsection\label{sec:symulacja}
+In simulation the project runs without the machine: the XPlanar hardware (tiles and movers) is simulated, and the PLC program runs normally. Common steps:
+
+\podpodrozdzial{Step 1: XPlanar operation mode}
+\zrzutEkranu[0.95\linewidth]{01-introduction/running-the-project/tccom-xplanar-operationmode-basicsimulation.png}{XPlanar object --- Init Parameter, list of modes in \texttt{OperationMode}}
+\begin{enumerate}
+  \item In Solution Explorer double-click \texttt{SYSTEM} $\rightarrow$ \texttt{TcCOM Objects} $\rightarrow$ \texttt{XPlanar}.
+  \item Switch to the \textit{Init Parameter} tab.
+  \item In the \textit{General} group open the list in the \texttt{OperationMode} field (\texttt{Normal}, \texttt{BasicSimulation}, \texttt{AdvancedSimulation}) and select \texttt{BasicSimulation}.
+\end{enumerate}
+
+\podpodrozdzial{Step 2: I/O devices}
+There are no real devices in simulation, so TwinCAT cannot communicate with them. Switch the EtherCAT devices to simulation mode and disable the USB device.
+\zrzutEkranu[0.5\linewidth]{01-introduction/running-the-project/io-menu-simulation-mode.png}{Context menu of an I/O device --- \textit{Simulation Mode} and \textit{Disable}}
+\begin{enumerate}
+  \item In Solution Explorer expand \texttt{I/O} $\rightarrow$ \texttt{Devices}.
+  \item Right-click \texttt{Device 1 (EtherCAT)} and select \textit{Simulation Mode}.
+  \item Do the same for \texttt{Device 2 (EtherCAT)} and \texttt{Device 3 (EtherCAT)}; the \texttt{APS4322} tiles are connected to them.
+  \item Right-click \texttt{Device 6 (USB)} and select \textit{Disable}.
+\end{enumerate}
+\zrzutEkranu[0.4\linewidth]{01-introduction/running-the-project/io-devices-simulation.png}{I/O tree prepared for simulation}
+In the end the I/O tree looks as in the figure: the three EtherCAT devices have the simulation icon and the USB device is crossed out (disabled).
+
+\podpodrozdzial{Step 3: Real-Time settings}
+\uwaga{This step applies only to simulation on a private computer. It is skipped when working on the PLC.}
+Open the settings via \texttt{SYSTEM} $\rightarrow$ \texttt{Real-Time}, tab \textit{Settings}. The upper table shows the processor cores, the lower one the tasks and the core on which each runs.
+\zrzutEkranu[0.95\linewidth]{01-introduction/running-the-project/realtime-settings-simulation.png}{Real-Time --- 6 shared cores, each XPlanar task on a separate core}
+
+The settings depend on the computer, because the project was prepared on different hardware. These conditions must be met:
+\begin{itemize}
+  \item each XPlanar task (\texttt{Task\_4}, \texttt{\_5}, \texttt{\_6}, \texttt{\_7}) runs on a \textbf{separate} core,
+  \item all XPlanar tasks have a cycle time of \textbf{0.250~ms},
+  \item the other tasks run on other cores (in the figure: 0 and 1).
+\end{itemize}
+At least 5 cores are therefore needed.
+
+\textbf{On a private computer set all cores as shared} (\textit{Shared}, in the figure: 6 / 0). Windows loses an isolated core at every computer start, even when TwinCAT is not running --- it is therefore easy to reduce the number of cores without noticing (e.g.\ with 4 of 6 isolated, Windows sees only 2). Isolated cores are used on the machine controller.
+
+\begin{enumerate}
+  \item Click \textit{Read from Target}, then set \textit{Shared / Isolated} to all cores shared (6 / 0).
+  \item If the number changed, click \textit{Set on Target}. \textbf{This requires a computer restart.}
+  \item In the upper table set \textit{Base Time} to 250~µs for cores 2--5.
+  \item In the lower table, in the \textit{RT-Core} column, assign \texttt{Task\_4}--\texttt{Task\_7} to cores 2--5 and the other tasks to cores 0 and 1.
+  \item Check that the XPlanar tasks have a \textit{Cycle Time} of 0.250~ms and save the project (\textit{Ctrl+S}).
+\end{enumerate}
+
+\textbf{Changing the cycle time.} If an XPlanar task has a different cycle time, change it in the task itself (in the Real-Time table \textit{Cycle Ticks} is sometimes unavailable): \texttt{SYSTEM} $\rightarrow$ \texttt{Tasks} $\rightarrow$ \texttt{XPlanar Task\_}\textit{no}, tab \textit{Task}, \textit{Cycle ticks} = 1 (0.250~ms).
+\zrzutEkranu[0.8\linewidth]{01-introduction/running-the-project/task-xplanar-cycle-ticks.png}{Task \texttt{XPlanar Task\_7} --- \textit{Cycle ticks} = 1 (0.250~ms)}
+
+\textbf{If the conditions are not met}, \textit{Activate Configuration} ends with a \textit{fatal error} window (\texttt{AdsError: 1792}). The reason is given in the \textit{Error List}:
+\begin{itemize}
+  \item \texttt{Multiple tasks are running on the same CPU} --- two tasks on one core; move one to another core,
+  \item \texttt{Not all tasks have the same cycle time} --- some XPlanar task has a cycle other than 0.250~ms; set \textit{Cycle ticks} to 1.
+\end{itemize}
+\uwaga{The restrictions also apply in \texttt{BasicSimulation}.}
+
+\podpodrozdzial{Step 4: start}
+\begin{enumerate}
+  \item Select \texttt{<Local>} as the target.
+  \item Click \textit{Activate Configuration}. If a licence is missing, TwinCAT offers a free 7-day trial licence.
+  \item Log in to the PLC (\textit{Login}) and start the program (\textit{Start}).
+  \item Open the visualization (\hyperref[sec:wizualizacja]{\textit{Visualization}}) and start the mover motion.
+  \item Watch the motion in the visualization, in \hyperref[sec:environmentview]{\textit{XPlanar Environment View}} or in the Configurator \textit{Live View}.
+\end{enumerate}
+
+\podpodrozdzial{Simulation on a Beckhoff PLC}
+Select \texttt{<Local>} as the target. The runtime is already installed and configured for real time on it, so the virtualization and package steps from the next subsection do not apply. \texttt{BasicSimulation} does not require real time, while \texttt{AdvancedSimulation} requires a real task layout, which the controller provides. If the Real-Time settings do not match, use \textit{Read from Target}.
+
+\podpodrozdzial{Simulation on an external PC}
+Select \texttt{<Local>} as the target. Before the first run on your own computer, perform the steps from appendix \hyperref[sec:instalacja]{\textit{Installing the TwinCAT environment}} (TwinCAT, disabling virtualization: Hyper-V, WSL, VBS and Windows Hello Enhanced Sign-in, the \texttt{Tc3\_XPlanarStandard} library), then steps 1--4 above, including the Real-Time settings.
+
+\section{Tasks}
+\podrozdzial{Task 1}
+Run the project in Normal mode on the PLC or from your own computer and start the mover motion from the visualization.
+\podrozdzial{Task 2}
+Run the simulation in BasicSimulation mode on the PLC or on your own computer, start the mover motion from the visualization and check the motion.
+
+\subsection*{Beckhoff documentation}
+\begin{itemize}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/9244773515.html}{TF5430 TwinCAT 3 Planar Motion --- Introduction}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_installation/6162675979.html}{Installing TwinCAT 3 Engineering and Runtime}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_userinterface/2867291659.html}{Information bar (TwinCAT system state)}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_system/2525041803.html}{Your first TwinCAT 3 PLC project}
+  \item \href{https://infosys.beckhoff.com/content/1033/tc3_system/5211863691.html}{Core Management (Real-Time: cores, Base Time)}
+\end{itemize}

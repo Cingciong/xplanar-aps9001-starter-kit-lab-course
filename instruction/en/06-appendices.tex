@@ -1,0 +1,99 @@
+\chapter{Appendices}
+\renewcommand{\thesection}{\Alph{section}}
+\section{Installing the TwinCAT environment}\label{sec:instalacja}
+The environment is installed with the \textbf{TwinCAT Package Manager} (\texttt{TcPkg}) from the file \texttt{setup/setup.config} in the repository. The file contains the list of packages and versions from the reference computer: TwinCAT XAE 4026.27, XAR runtime 4026.18, \texttt{TF5890} XPlanar 5.1.3 and the libraries. Installation requires a \textit{myBeckhoff} account and administrator rights.
+
+\podrozdzial{Disabling virtualization}
+The TwinCAT runtime in real-time mode (\textit{Kernel Mode}, KM) does not work with Windows virtualization enabled. With VBS active, \texttt{TcPkg} switches to \textit{User Mode} (UM) by itself, and installing the EtherCAT driver (\texttt{TwinCAT.XAR.NdisDriver}) ends with an error. Therefore disable virtualization before installation. In PowerShell run as administrator:
+\kod{57}
+Type the registry paths on one line. Restart the computer after running the commands.
+\uwaga{Disabling virtualization also disables WSL2, Docker and Hyper-V virtual machines.}
+
+\podrozdzial{Installing TcPkg}
+\begin{enumerate}
+  \item Download the \textbf{TwinCAT Package Manager} from the Beckhoff website; this requires logging in to a \textit{myBeckhoff} account.
+  \item Run the installer and confirm administrator rights.
+  \item Log in to the Beckhoff Stable feed. The simplest way is to open the graphical version of the application (\textit{TwinCAT Package Manager}, Start menu) and log in there with the \textit{myBeckhoff} account. It can also be done from the command line --- \texttt{TcPkg} asks for the account password:
+\kod{58}
+  \item Check that the feed is logged in: \texttt{TcPkg source list} should show \texttt{(Authenticated)}.
+\end{enumerate}
+
+\podrozdzial{Installing the packages}
+\begin{enumerate}
+  \item Set the runtime mode to real time:
+\kod{59}
+  \item Install the packages from the file. Run the command in PowerShell as administrator, in a normal window, because \texttt{TcPkg} asks you to accept the manufacturer's disclaimers for the XPlanar packages:
+\kod{60}
+  \item Confirm the package list and accept the disclaimers. Installation takes several tens of minutes and ends with the message \texttt{Installation of 198/198 packages finished successfully}.
+  \item Restart the computer.
+\end{enumerate}
+
+\podrozdzial{The Tc3\_XPlanarStandard library}
+The \texttt{Tc3\_XPlanarStandard} library (version 3.3.2411.0) is not available in \texttt{TcPkg}. Copy it by hand into the library repository:
+\kod{61}
+The folder contains the files \texttt{Tc3\_XPlanarStandard.library}, \texttt{browsercache}, \texttt{dependencies} and \texttt{projectinfo}.
+
+\podrozdzial{Next steps}
+After installation and restart, run the project in simulation according to the subsection \hyperref[sec:symulacja]{\textit{Running in simulation}} (target \texttt{<Local>}).
+
+\section{Adding a new mover}\label{sec:nowymover}
+A new mover is delivered without a frame (bumper). The frame has to be mounted and the BTN number of the mover stored in its memory. This lets the system know which mover is which.
+
+\podrozdzial{Frame types}
+\begin{itemize}
+  \item \textbf{standard frame} --- passive, only protects the mover; it does not store the BTN number,
+  \item \textbf{ID frame} (\texttt{APM9001}) --- contains electronics powered wirelessly from the tile; it stores the BTN number, so the system recognises the mover.
+\end{itemize}
+An ID frame is needed to identify a mover. If it was ordered together with the mover, the manufacturer has already stored the mover BTN in it. If bought separately, it has default data and the BTN must be written by the user.
+
+\podrozdzial{Mounting the frame}
+\begin{enumerate}
+  \item Place the frame on the mover so that the labels on the frame have the same orientation as the labels on the mover.
+  \item Screw the frame to the mover.
+\end{enumerate}
+
+\podrozdzial{Writing the BTN into the frame}
+Writing requires a running system with real tiles, not a simulation: the frame communicates with the tile wirelessly. The mover must be detected and the tiles supplied with mains voltage.
+
+\podpodrozdzial{Preparation}
+\begin{enumerate}
+  \item In the Configurator, on the \textit{Mover} tab, set \textit{Accessory Id} of the mover to \texttt{APM9001\_0000}. Export the configuration and activate it. In the mover object the field \texttt{AccessoryIDs[0]} should have the value \texttt{APM9001\_0000}.
+  \item Leave only one mover on the table --- the one whose BTN is being written. The system starts with one mover because the default detection mode allows fewer movers than configured.
+\end{enumerate}
+
+\podpodrozdzial{Writing}
+\begin{enumerate}
+  \item Read the BTN from the print on the mover, e.g.\ \texttt{0000lcky}.
+  \item In Solution Explorer open \texttt{SYSTEM} $\rightarrow$ \texttt{TcCOM Objects} $\rightarrow$ \texttt{XPlanar} and the first mover object, tab \textit{Init Parameter}. Enter the BTN in the field \texttt{BtnToAssign}. The first mover object serves here only as a ``gateway'' for communication with the mover lying on the table --- regardless of which mover it is in the project.
+  \item Right-click the entered value and choose \textit{Download}.
+  \item Check \textit{Online Values} and verify that the online value (blue, in the right column) is the same as the entered one.
+  \item Choose the communication command \texttt{WriteMoverBtn} (\texttt{MoverCommunicationCommand}), right-click and choose \textit{Download}.
+  \item Switch to the \textit{Online Parameter} tab and watch \texttt{MoverCommunicationStatus}. When writing finishes, the status changes to \texttt{successful}. In case of an error the \textit{Output} window and \textit{TcEventLogger} give the reason.
+\end{enumerate}
+
+\podpodrozdzial{Verification}
+Choose the command \texttt{GetMoverBtn} and download it in the same way (\textit{Download}). On the \textit{Online Parameter} tab check the status and the BTN read back --- it should be the same as the print on the mover.
+
+\section{Gap Mode 2D}\label{sec:gapmode2d}
+The modes \textbf{Standard2D} and \textbf{Fast2D} are very useful. The gap between movers is calculated as the actual distance between their outlines rather than along the track, so the space needed for queuing movers can be minimised. At the same time the technical documentation does not match the actual behaviour of this function.
+
+\podrozdzial{Problem: movers of different dimensions}
+The Beckhoff documentation provides for setting the mover dimensions when they differ from the standard ones:
+\begin{itemize}
+  \item the parameters \textit{Mover width} and \textit{Mover height} of the mover object (\textit{Planar mover}, \textit{Parameter (Init)}),
+  \item the parameters \textit{Maximum mover width/height} of the track object (\textit{Planar track}, \textit{Parameter (Init)}).
+\end{itemize}
+In practice setting different width and height values does not work --- the 2D modes could not be controlled this way. According to Beckhoff's reply the problem still exists (as of 8 November 2026). Beckhoff recommends that the \textit{width} and \textit{height} parameters be equal, i.e.\ that the mover be symmetrical about its centre. This contradicts the very existence of two separate parameters, but for the purposes of the laboratory we accept the recommendation.
+
+\podrozdzial{Comment}
+The XPlanar platform is still developing and some of its functions, including the Gap Mode 2D modes, are not yet fully mature. The documentation should be treated with caution and the functions verified on the stand.
+
+\podrozdzial{Sources}
+\begin{itemize}
+  \item \textit{Manual TwinCAT 3 | Planar Motion (TF5430)}, version 1.14.1: \textit{Planar mover} --- \textit{Parameter (Init)}, parameters \textit{Mover width} and \textit{Mover height} (p.~24),
+  \item ibid.: \textit{Planar track} --- \textit{Parameter (Init)}, parameters \textit{Maximum mover width/height} (p.~57),
+  \item ibid.: \textit{Limits and options of the motion commands} --- option \textit{GapMode}, modes Standard2D and Fast2D (pp.~52--54); \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/9335871883.html}{online version}.
+\end{itemize}
+
+\section{Wiring diagram of the control cabinet}\label{sec:schemat-okablowania}
+\href{https://github.com/Cingciong/xplanar-aps9001-starter-kit-lab-course/blob/main/instruction/images/06-appendices/wiring-diagram/wiring-diagram.pdf}{wiring-diagram.pdf}

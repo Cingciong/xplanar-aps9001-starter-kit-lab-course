@@ -1,0 +1,7 @@
+\begin{tikzpicture}[x=0.012cm,y=0.012cm]
+  \foreach \i in {0,...,3} \foreach \j in {0,...,2}
+    \draw[bkdark!40,fill=bkgray] (\i*240,\j*240) rectangle ++(240,240);
+  \draw[very thick,bkdark] (0,0) rectangle (960,720);
+  \foreach \cx/\cy in {129/130, 836/125, 129/581, 822/572}
+    \filldraw[fill=bkorange!70,draw=bkorange!80!black,thick] (\cx-77.5,\cy-77.5) rectangle ++(155,155);
+\end{tikzpicture}

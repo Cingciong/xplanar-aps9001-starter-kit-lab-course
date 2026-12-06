@@ -1,0 +1,40 @@
+\documentclass[11pt,a4paper]{report}
+\def\englishdoc{}
+\newcommand{\nazwaDokumentu}{Laboratory instruction}
+\input{preamble}
+
+\renewcommand{\ostrzezenia}[1]{%
+  \begin{tcolorbox}[beckbox,colback=bkwarn,borderline west={3pt}{0pt}{bkorange}]
+  \textbf{\color{bkorange}WARNING}
+  \begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=3pt]#1\end{itemize}
+  \end{tcolorbox}}
+\renewcommand{\notice}[2]{%
+  \begin{tcolorbox}[beckbox,colback=bknote,borderline west={3pt}{0pt}{bkblue}]
+  \textbf{\color{bkblue}NOTE: #1}\par #2
+  \end{tcolorbox}}
+\renewcommand{\kod}[1]{%
+  \IfFileExists{code/en/listing-#1.st}{\def\koddir{code/en}}{\def\koddir{code}}%
+  \tcbinputlisting{listing only, breakable, enhanced,
+    colback=bkgray, colframe=bkdark!35, boxrule=0.5pt, arc=2pt,
+    left=3mm, top=1mm, bottom=1mm,
+    listing file={\koddir/listing-#1.st},
+    listing options={}}}
+
+\title{\textbf{Laboratory instruction}\\\vspace{0.4em}\large XPlanar --- TwinCAT 3}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+\input{en/01-introduction}
+\input{en/02-configuration}
+\input{en/03-motion}
+\input{en/04-tracks}
+\input{en/05-stations}
+\input{en/06-appendices}
+
+\end{document}

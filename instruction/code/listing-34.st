@@ -1,0 +1,4 @@
+METHOD Startup : BOOL
+VAR
+    i : UDINT;
+END_VAR

@@ -1,0 +1,196 @@
+\chapter{Controlled motion}
+
+\section{Tasks}
+\podrozdzial{Task 1}
+Write code that automatically puts the movers into the \textit{enable} state.
+\podrozdzial{Task 2}
+Write an automatic cyclic motion, e.g.\ one mover moves $\pm$100~mm along the X axis. The planned motion must use all degrees of freedom (X, Y, Z, A, B and C).
+
+\section{Enabling movers with the PLC}\label{sec:programplc}
+The PLC program enables the movers. We write it in ST in a project without a PLC (\texttt{T03\_start\_SIM}), with the \texttt{Tc3\_XPlanarStandard} library.
+
+\podrozdzial{Creating the PLC project}
+\begin{enumerate}
+  \item In Solution Explorer right-click \texttt{PLC} and choose \textit{Add New Item\ldots}.
+\end{enumerate}
+\zrzutEkranu[0.55\linewidth]{02-configuration/plc-program/plc-menu-add-new-item.png}{Context menu of \texttt{PLC} --- \textit{Add New Item}}
+\begin{enumerate}
+  \setcounter{enumi}{1}
+  \item In the window choose \textit{Standard PLC Project} (a template with a task and a program), enter the name \texttt{PLC} (the default is \texttt{Untitled1}) and click \textit{Add}.
+\end{enumerate}
+\zrzutEkranu[0.8\linewidth]{02-configuration/plc-program/plc-dialog-standard-plc-project.png}{The \textit{Add New Item} window --- \textit{Standard PLC Project}}
+\begin{enumerate}
+  \setcounter{enumi}{2}
+  \item A PLC project appears in the tree with the elements:
+  \begin{itemize}
+    \item \textit{References} --- libraries (by default \texttt{Tc2\_Standard}, \texttt{Tc2\_System}, \texttt{Tc3\_Module}),
+    \item \textit{DUTs}, \textit{GVLs}, \textit{POUs}, \textit{VISUs} --- data types, global variables, programs and visualizations,
+    \item \texttt{PlcTask} --- the task in which the program runs,
+    \item the project instance (\texttt{PLC Instance}).
+  \end{itemize}
+\end{enumerate}
+\zrzutEkranu[0.4\linewidth]{02-configuration/plc-program/plc-solution-explorer-new-project.png}{Solution Explorer --- new PLC project}
+\uwaga{The task \texttt{PlcTask} must not run on the core of the XPlanar tasks (\texttt{SYSTEM} $\rightarrow$ \texttt{Real-Time}).}
+
+\podrozdzial{Adding libraries}
+\begin{enumerate}
+  \item Double-click \textit{References}. The \textit{Library Manager} opens. Click \textit{Add Library}.
+\end{enumerate}
+\zrzutEkranu[0.8\linewidth]{02-configuration/plc-program/plc-library-manager-add-library.png}{\textit{Library Manager} --- the \textit{Add Library} button}
+\begin{enumerate}
+  \setcounter{enumi}{1}
+  \item Type \texttt{stand} in the search field, select \texttt{Tc3\_XPlanarStandard} and click \textit{OK}. The library must be installed in the library repository beforehand (appendix \hyperref[sec:instalacja]{\ref*{sec:instalacja}}).
+\end{enumerate}
+\zrzutEkranu[0.65\linewidth]{02-configuration/plc-program/plc-add-library-xplanarstandard.png}{Adding the \texttt{Tc3\_XPlanarStandard} library}
+\begin{enumerate}
+  \setcounter{enumi}{2}
+  \item In the same way add \texttt{Tc3\_Physics} (search: \texttt{phys}).
+\end{enumerate}
+\zrzutEkranu[0.6\linewidth]{02-configuration/plc-program/plc-add-library-physics.png}{Adding the \texttt{Tc3\_Physics} library}
+\begin{enumerate}
+  \setcounter{enumi}{3}
+  \item In the same way add \texttt{Tc3\_XPlanarUtility} (search: \texttt{utili}).
+\end{enumerate}
+\zrzutEkranu[0.65\linewidth]{02-configuration/plc-program/plc-add-library-xplanarutility.png}{Adding the \texttt{Tc3\_XPlanarUtility} library}
+After adding the libraries, the \textit{Library Manager} and \textit{References} look as below.
+\zrzutEkranu[\linewidth]{02-configuration/plc-program/plc-library-manager-after-adding.png}{\textit{Library Manager} and \textit{References} after adding the libraries}
+\textbf{Number of movers.} The \texttt{Tc3\_XPlanarStandard} library provides for 20 movers by default, while our table has 4. The program then creates 20 objects \texttt{fbXPlanarMover[1..20]} and the system tries to handle 20 movers, which ends with an error. Therefore click \textit{Library Parameters\ldots} in the \textit{Library Manager} and set \texttt{maxNumMover} and \texttt{moverCount} to 4. After the change build the project again and check in the variable view that the array \texttt{fbXPlanarMover} has 4 elements.
+\zrzutEkranu[\linewidth]{02-configuration/plc-program/plc-library-parameters-maxnummover.png}{\textit{Library Parameters} --- \texttt{moverCount} and \texttt{maxNumMover} set to 4 (by default \texttt{maxNumMover} is 20)}
+
+\podrozdzial{The ST program window}
+The program is created as a function block. Right-click \texttt{POUs}, choose \textit{Add} $\rightarrow$ \textit{POU\ldots}, enter the name \texttt{FB\_MotionSystem}, choose \textit{Function Block} as the type and \textit{Structured Text (ST)} as the language. The tree already contains \texttt{MAIN (PRG)} --- the main program.
+\zrzutEkranu[0.8\linewidth]{02-configuration/plc-program/plc-menu-add-pou.png}{Context menu of \texttt{POUs} --- \textit{Add} $\rightarrow$ \textit{POU}}
+\zrzutEkranu[\linewidth]{02-configuration/plc-program/plc-st-window-fb-motionsystem.png}{ST editor --- block \texttt{FB\_MotionSystem}: variable declarations at the top, code at the bottom}
+The editor window has two parts:
+\begin{itemize}
+  \item \textbf{upper part} --- variable declarations. Input (\texttt{VAR\_INPUT}), output (\texttt{VAR\_OUTPUT}) and local (\texttt{VAR}) variables end with the word \texttt{END\_VAR},
+  \item \textbf{lower part} --- code. It is empty for a new block; the program is written there. Line numbers are on the left.
+\end{itemize}
+An asterisk next to the tab name (\texttt{FB\_MotionSystem*}) marks unsaved changes.
+
+\podrozdzial{Code with the Standard library}
+In the declaration part of the block \texttt{FB\_MotionSystem} enter:
+\kod{01}
+\texttt{FB\_XPlanarSystem} manages the whole system, and each mover is a separate object \texttt{FB\_XPlanarMoverStandard}. Arrays start at index 1.
+
+Add three methods to the block \texttt{FB\_MotionSystem}. Methods are created \textbf{inside the block}, not separately in \texttt{POUs}: right-click \texttt{FB\_MotionSystem}, choose \textit{Add} $\rightarrow$ \textit{Method\ldots}, enter the name (\texttt{Cycle}, \texttt{Startup}, \texttt{Starting}) and the language \textit{Structured Text (ST)}.
+\zrzutEkranu[0.7\linewidth]{02-configuration/plc-program/plc-menu-add-method.png}{Context menu of \texttt{FB\_MotionSystem} --- \textit{Add} $\rightarrow$ \textit{Method}}
+After adding all the elements the folder \texttt{POUs} looks as in the figure.
+\zrzutEkranu[0.45\linewidth]{02-configuration/plc-program/plc-folder-pous-result.png}{Folder \texttt{POUs} after adding the block \texttt{FB\_MotionSystem} (FB) with the methods \texttt{Cycle}, \texttt{Starting}, \texttt{Startup} and the program \texttt{MAIN} (PRG)}
+What the individual elements are responsible for:
+\begin{itemize}
+  \item \texttt{FB\_MotionSystem} --- function block; holds the XPlanar system and the objects of the four movers,
+  \item \texttt{Cycle} --- refreshes the state of the system and movers and passes commands to them; it must be called in every PLC cycle,
+  \item \texttt{Startup} --- passes the mover objects to the system (\texttt{SetMoverStandard}); returns \texttt{TRUE} when finished,
+  \item \texttt{Starting} --- resets the movers (clears old errors) and then enables them: it sends \texttt{ResetMovers()} and \texttt{EnableMovers()} and waits for the result (\texttt{Done} or \texttt{Error}); returns \texttt{TRUE} when the movers are enabled,
+  \item \texttt{MAIN} --- main program; calls \texttt{Startup} and \texttt{Starting} in turn, and \texttt{Cycle} in every cycle.
+\end{itemize}
+Every method declares a local variable \texttt{i : UDINT} (loop counter); \texttt{Starting} additionally has the input \texttt{bReset}.
+
+\textbf{\texttt{Cycle}} (no return type). Call it in every PLC cycle; without it the commands do not reach the system and the mover states are not refreshed:
+\kod{02}
+\textbf{\texttt{Startup : BOOL}}. Passes the mover objects to the system. Returns \texttt{TRUE} when finished:
+\kod{03}
+\textbf{\texttt{Starting : BOOL}}, with the input \texttt{bReset : BOOL} in \texttt{VAR\_INPUT}. First it resets the movers (\texttt{ResetMovers()}), then enables all of them. The enable command is sent with the method \texttt{EnableMovers()}, and its result is checked in the property \texttt{P\_EnableMovers} (\texttt{Done} or \texttt{Error}):
+\kod{04}
+In the program \texttt{MAIN} call the blocks in turn:
+\kod{05}
+
+\podrozdzial{Code to copy}
+Below is the whole code in the order: \texttt{MAIN}, then \texttt{FB\_MotionSystem} and its methods. For each element paste the variables into the declaration part (top of the ST window) and the code into the lower part.
+
+\podpodrozdzial{MAIN (PRG)}
+\textbf{Variables:}
+\kod{06}
+\textbf{Code:}
+\kod{07}
+
+\podpodrozdzial{FB\_MotionSystem (FB)}
+\textbf{Variables:}
+\kod{08}
+\textbf{Code:} none --- all the logic of the block is in its methods.
+
+\podpodrozdzial{Method Cycle}
+\textbf{Variables:}
+\kod{09}
+\textbf{Code:}
+\kod{10}
+
+\podpodrozdzial{Method Startup}
+\textbf{Variables:}
+\kod{11}
+\textbf{Code:}
+\kod{12}
+
+\podpodrozdzial{Method Starting}
+\textbf{Variables:}
+\kod{13}
+\textbf{Code:}
+\kod{14}
+
+\podrozdzial{Linking the axes}\label{sec:linkowanie}
+Linking is done on the MOTION side, in \textit{Axes}, not in the PLC. A \textbf{link} connects a PLC variable with an axis: thanks to it, commands from the PLC (\texttt{PLCTOMC}) reach the axis and the axis state (\texttt{MCTOPLC}) returns to the PLC. Without the link the movers do not respond and the program ends with an error.
+
+Each axis in \textit{MOTION} $\rightarrow$ \textit{XPlanar MC Project} $\rightarrow$ \textit{Axes} has four branches. \texttt{IoToMc} and \texttt{McToIo} are the data exchange with the mover in the XPlanar object, set up by the Configurator. \texttt{PlcToMc} and \texttt{McToPlc} are the data exchange with the PLC; these branches are filled in by linking the axis.
+\zrzutEkranu[0.4\linewidth]{02-configuration/plc-program/motion-axes-after-linking.png}{MOTION --- mover axes; the linked axis \texttt{0000kyte} has \texttt{STD} variables in its branches}
+\begin{enumerate}
+  \item Save the project and build the PLC (\textit{Build}) so that the variables appear.
+  \item In \textit{Axes} click the first axis (\texttt{0000kyte}) and switch to the \textit{Settings} tab. The \textit{Link To I/O\ldots} field shows the connection of the axis with the mover in the XPlanar object --- leave it unchanged. Click \textit{Link To PLC\ldots}.
+  \item In the selection window choose the variable \texttt{MAIN.fbMotionSystem.fbXPlanarMover[1].stMoverRef} and click \textit{OK}. One link connects both directions at once. The list contains four variables because we set 4 movers in the library parameters.
+\end{enumerate}
+\zrzutEkranu[0.7\linewidth]{02-configuration/plc-program/axes-settings-link-to-plc.png}{Axis \texttt{0000kyte} --- \textit{Settings} tab, \textit{Link To PLC} and the variable selection window}
+\begin{enumerate}
+  \setcounter{enumi}{3}
+  \item Do the same for the other axes: the next axis with \texttt{fbXPlanarMover[2]}, the following one with \texttt{[3]}, the last one with \texttt{[4]}. Link every array element once.
+\end{enumerate}
+
+\podrozdzial{Running the program}
+\begin{enumerate}
+  \item Save the project (\textit{Ctrl+S}) and build the PLC (\textit{Build}).
+  \item Link the axes --- see \hyperref[sec:linkowanie]{\textit{Linking the axes}}.
+  \item Click \textit{Activate Configuration}, log in to the PLC (\textit{Login}) and start the program (\textit{Start}).
+  \item In \textit{XPlanar Environment View} the movers should change to the \textit{enabled} state and rise above the tiles, without clicking \textit{Enable} in the window.
+\end{enumerate}
+
+\section{Motion in six degrees of freedom}
+\subsection*{Commanded motion in 6 DoF --- free move}
+Each axis has a separate command on the mover object (\texttt{FB\_XPlanarMoverStandard}):
+
+\begin{center}\small\begin{tabular}{@{}lll@{}}\toprule
+Axis & Command & Remarks \\
+\midrule
+X, Y (+C) & \texttt{MoveToPosition} & motion in the plane; sets X, Y and C at once \\
+C (rotation) & \texttt{MoveC} & only at rotation points (every 120 mm); \texttt{P\_AtRotationPoint} \\
+Z (height) & \texttt{MoveZ} & range from -1 to 10 mm \\
+A (tilt about X) & \texttt{MoveA} & range ±6°, only with a lifted mover \\
+B (tilt about Y) & \texttt{MoveB} & range ±6°, only with a lifted mover \\
+\bottomrule\end{tabular}\end{center}
+Tilting (A, B) is useful e.g.\ when transporting liquids or to position a part at an angle to a tool. Tilt only a lifted mover (Z = 4~mm): at low Z the edge of the mover has no room and NC error 17744 (\textit{following error}) appears.
+
+\podrozdzial{Motion commands and their parameters}
+Every command is a method of the mover object, e.g.\ \texttt{fbXPlanarMover[1].MoveZ(...)}. Call a command once, and in the following cycles check its result in the property \texttt{P\_}\textit{command name}, e.g.\ \texttt{P\_MoveZ}:
+\begin{itemize}
+  \item \texttt{Done} --- the motion is finished, the next command can be sent,
+  \item \texttt{Error} --- an error; its number is in \texttt{ErrorID}.
+\end{itemize}
+The order and meaning of the parameters are shown in two examples.
+
+\textbf{Rotation by 90° (\texttt{MoveC}):}
+\kod{15}
+
+\textbf{Motion along the X axis by 120~mm (\texttt{MoveToPosition}):}
+\kod{62}
+\texttt{MoveZ}, \texttt{MoveA} and \texttt{MoveB} take parameters 1--6 in the same way (Z in mm, A and B in degrees). The type \texttt{ST\_MoveCOptions} comes from the library \texttt{Tc3\_Mc3PlanarMotion}.
+
+\subsection*{Beckhoff documentation}
+\podpodrozdzial{Mover motion}
+\begin{itemize}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/9335871883.html}{Limits and options of the motion commands}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/13424733067.html}{Example: Activating a Planar part position and moving a Planar mover}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5430_tc3_xplanar/9334645515.html}{Example: Creating and moving a Planar mover with External Setpoint Generation}
+\end{itemize}
+\podpodrozdzial{XPlanar libraries}
+\begin{itemize}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5890_tc3_xplanar/19457544715.html}{TwinCAT 3 XPlanar Utility}
+  \item \href{https://infosys.beckhoff.com/content/1033/tf5890_tc3_xplanar/index.html}{TF5890 TwinCAT 3 XPlanar (XPlanar Processing Unit)}
+\end{itemize}

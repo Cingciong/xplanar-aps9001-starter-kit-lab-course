@@ -1,0 +1,123 @@
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\ifdefined\englishdoc\usepackage[english]{babel}\else\usepackage[polish]{babel}\fi
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[margin=2.4cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=bkorange,urlcolor=bkorange,citecolor=bkorange]{hyperref}
+
+\graphicspath{{images/}}
+
+\definecolor{bkorange}{RGB}{232,90,10}
+\definecolor{bkdark}{RGB}{51,51,51}
+\definecolor{bkgray}{RGB}{240,240,240}
+\definecolor{bkblue}{RGB}{0,106,163}
+\definecolor{bknote}{RGB}{230,242,250}
+\definecolor{bkwarn}{RGB}{255,244,214}
+\definecolor{bkwarnbd}{RGB}{214,158,0}
+
+\input{glyphtounicode}\pdfgentounicode=1
+\tcbuselibrary{listings}
+\lstdefinelanguage{ST}{
+  morekeywords={IF,THEN,ELSIF,ELSE,END_IF,CASE,OF,END_CASE,FOR,TO,BY,DO,END_FOR,WHILE,END_WHILE,REPEAT,UNTIL,END_REPEAT,
+    VAR,VAR_INPUT,VAR_OUTPUT,VAR_IN_OUT,VAR_GLOBAL,END_VAR,TRUE,FALSE,AND,OR,XOR,NOT,MOD,RETURN,EXIT,
+    METHOD,END_METHOD,FUNCTION_BLOCK,END_FUNCTION_BLOCK,PROGRAM,END_PROGRAM,PROPERTY,TYPE,END_TYPE,STRUCT,END_STRUCT,
+    ARRAY,POINTER,REFERENCE,AT,BOOL,INT,UINT,DINT,UDINT,LREAL,REAL,STRING,TIME},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{(*}{*)}, morestring=[b]',
+}
+\lstset{
+  language=ST, basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, upquote=true,
+  showstringspaces=false, breaklines=true, breakatwhitespace=false,
+  keywordstyle=\color{bkorange}\bfseries, commentstyle=\color{bkdark!60}\itshape, stringstyle=\color{bkblue},
+  extendedchars=true, inputencoding=utf8,
+  literate={ą}{{\k{a}}}1 {ć}{{\'c}}1 {ę}{{\k{e}}}1 {ł}{{\l{}}}1 {ń}{{\'n}}1 {ó}{{\'o}}1
+           {ś}{{\'s}}1 {ź}{{\'z}}1 {ż}{{\.z}}1 {Ą}{{\k{A}}}1 {Ę}{{\k{E}}}1 {Ł}{{\L{}}}1
+           {Ś}{{\'S}}1 {Ż}{{\.Z}}1 {°}{{\ensuremath{^\circ}}}1,
+}
+\newcommand{\kod}[1]{\tcbinputlisting{listing only, breakable, enhanced,
+  colback=bkgray, colframe=bkdark!35, boxrule=0.5pt, arc=2pt,
+  left=3mm, top=1mm, bottom=1mm,
+  listing file={code/listing-#1.st},
+  listing options={}}}
+
+\AtBeginDocument{\color{bkdark}}
+\makeatletter\def\normalcolor{\color{bkdark}}\makeatother
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{itemsep=1pt,topsep=3pt}
+\emergencystretch=3em
+
+\titleformat{\chapter}[block]
+  {\normalfont\bfseries\color{bkorange}}
+  {\fontsize{34}{36}\selectfont\thechapter}{0.5em}
+  {\Huge\color{bkdark}}
+  [\vspace{2pt}{\color{bkorange}\titlerule[2pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{22pt}
+\titleformat{\section}{\Large\bfseries\color{bkorange}}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{16pt}{6pt}
+\titleformat{\subsection}{\large\bfseries\color{bkdark}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{bkorange}}{}{0em}{}
+\titlespacing*{\subsubsection}{0pt}{12pt}{4pt}
+\setcounter{tocdepth}{3}
+\newcommand{\podrozdzial}[1]{\subsection*{#1}\addcontentsline{toc}{subsection}{#1}}
+\newcommand{\podpodrozdzial}[1]{\subsubsection*{#1}\addcontentsline{toc}{subsubsection}{#1}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.8pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{bkorange}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\small\color{bkdark}XPlanar --- TwinCAT 3}
+\fancyhead[R]{\small\color{bkdark}\leftmark}
+\providecommand{\nazwaDokumentu}{Instrukcja laboratoryjna}
+\fancyfoot[L]{\small\color{gray}\nazwaDokumentu}
+\fancyfoot[R]{\small\color{bkorange}\textbf{\thepage}}
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\small\color{bkorange}\textbf{\thepage}}\renewcommand{\headrulewidth}{0pt}}
+
+\tcbset{beckbox/.style={enhanced,breakable,frame hidden,boxrule=0pt,sharp corners,
+  borderline west={3pt}{0pt}{bkorange},left=10pt,right=8pt,top=6pt,bottom=6pt}}
+
+\newcommand{\uwaga}[1]{%
+  \begin{tcolorbox}[beckbox,colback=bknote,borderline west={3pt}{0pt}{bkblue}]
+  \textbf{\color{bkblue}Note}\par #1
+  \end{tcolorbox}}
+
+\newcommand{\ostrzezenia}[1]{%
+  \begin{tcolorbox}[beckbox,colback=bkwarn,borderline west={3pt}{0pt}{bkorange}]
+  \textbf{\color{bkorange}OSTRZEŻENIE}
+  \begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=3pt]#1\end{itemize}
+  \end{tcolorbox}}
+
+\newcommand{\notice}[2]{%
+  \begin{tcolorbox}[beckbox,colback=bknote,borderline west={3pt}{0pt}{bkblue}]
+  \textbf{\color{bkblue}UWAGA: #1}\par #2
+  \end{tcolorbox}}
+
+\newcommand{\zrzutEkranu}[3][0.8\linewidth]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{images/#2}{%
+      \includegraphics[width=#1,height=0.42\textheight,keepaspectratio]{#2}%
+    }{%
+      \begin{tcolorbox}[enhanced,width=#1,height=5.5cm,colback=bkgray,colframe=bkdark!30,
+        boxrule=0.6pt,sharp corners,halign=center,valign=center]
+        \itshape Miejsce na zrzut ekranu\\[0.4em]\normalfont\ttfamily\small images/#2
+      \end{tcolorbox}%
+    }
+    \caption{#3}
+  \end{figure}}
+
+\newcommand{\ikona}[1]{\IfFileExists{images/#1}{\raisebox{-0.25em}{\includegraphics[height=1.2em]{#1}}}{}}
+
+\newcommand{\szafaPoz}[4]{\item[\textcolor{bkorange}{\textbf{#1}}] \textbf{#2} --- #3\ {\color{bkdark!40}\small(#4)}}

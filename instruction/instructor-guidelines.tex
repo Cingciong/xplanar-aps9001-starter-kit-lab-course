@@ -1,0 +1,62 @@
+\documentclass[11pt,a4paper,notitlepage]{report}
+\newcommand{\nazwaDokumentu}{Wytyczne dla prowadzącego}
+\input{preamble}
+
+\title{\textbf{Wytyczne dla prowadzącego}\\\vspace{0.4em}\large Laboratorium XPlanar --- TwinCAT 3}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+
+\section*{Bezpieczeństwo}
+Przed pierwszym ruchem należy pokazać studentom przycisk STOP na szafie sterowniczej (nr~12 na rysunku~\ref{fig:wyt-szafa}, \texttt{-S1}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{01-introduction/control-cabinet/cabinet-annotated-instruction.jpg}
+  \caption{Szafa sterownicza}
+  \label{fig:wyt-szafa}
+\end{figure}
+
+Magnesy zachowują działanie również przy wyłączonym zasilaniu. Movery należy wyjmować pojedynczo i tylko w uzasadnionych przypadkach. Nie wolno sięgać pod unoszący się mover. Przed rozpoczęciem pracy należy sprawdzić, czy na powierzchni stołu nie znajdują się narzędzia ani inne ciała obce. Prowadzący powinien zwracać szczególną uwagę na przedmioty metalowe, takie jak biżuteria, zegarki i klucze. Osoby z rozrusznikiem serca, implantem lub defibrylatorem nie mogą zbliżać się do magnesów.
+
+Zgodnie z założeniami ćwiczeń movery rozpoczynają pracę zawsze z tych samych pozycji, w narożnikach stołu (rys.~\ref{fig:wyt-start}). Należy również kontrolować obrót movera wokół osi pionowej (parametr $C$), który nie może przekraczać $10^\circ$.
+
+\begin{figure}[H]
+\centering
+\input{images/02-configuration/start-positions/initial-positions.tikz}
+\caption{Początkowe ustawienie czterech moverów}
+\label{fig:wyt-start}
+\end{figure}
+
+\section*{Zalecenia}
+Na każde spotkanie przewidziane są dwie godziny. Prowadzący powinien być stale obecny, wyjaśniać zagadnienia i udzielać studentom pomocy, w szczególności w obsłudze interfejsu TwinCAT, który nie jest intuicyjny.
+
+Na pierwszych zajęciach prowadzący szczegółowo omawia działanie szafy sterowniczej, ze szczególnym uwzględnieniem bezpieczeństwa, ponieważ zagadnienie to nie jest poruszane na innych przedmiotach. Demonstruje sposób wyłączania maszyny, zasady obchodzenia się z moverami i systemem XPlanar oraz zagrożenia związane z magnesami.
+
+Wyjaśnienia powinny mieć formę wizualną i odbywać się przy maszynie. Zakres materiału jest zbyt obszerny, aby przekazać go na wykładzie, a slajdy nie odzwierciedlają rzeczywistej pracy z urządzeniem i jej nie uczą.
+
+Student powinien dokładnie rozumieć działanie systemu. Założeniem jest, aby po ukończeniu laboratorium potrafił od podstaw zaprojektować i zmontować taki system. Rozwój generatywnej sztucznej inteligencji sprawił, że pisanie kodu przestało być umiejętnością wyłącznie ludzką, natomiast rozumienie mechaniki, bezpieczeństwa i budowy szaf sterowniczych nadal pozostaje domeną człowieka.
+
+Zgodnie z zaleceniami firmy Beckhoff i doświadczeniami z pracy ze stanowiskiem należy skoncentrować się na projektowaniu przebiegu procesu (\textit{flow}) oraz na zrozumieniu możliwości systemu. Pozwala to studentom ćwiczyć w praktyce tworzenie potoku działań (\textit{pipeline}). Korzystanie z generatywnej sztucznej inteligencji jest dozwolone, ponieważ celem zajęć nie jest sprawdzanie umiejętności pisania kodu, lecz nauka projektowania przebiegu procesu dla maszyny.
+
+Przedstawione zadania stanowią wdrożenie i prezentację podstawowych narzędzi. Należy je traktować jako wiedzę elementarną, którą można rozszerzać. Warto zachęcać do tego również samych studentów.
+
+Zadania nie powinny być jedyną formą zaliczenia, a ocena nie powinna mieć charakteru zero-jedynkowego. Student powinien zrealizować wszystkie laboratoria. Jeżeli jednak wykaże się wysokim poziomem zrozumienia i wykona projekt wykraczający poza zakres zajęć, nie ma potrzeby, aby jego udział w zajęciach był obowiązkowy.
+
+Warto również dopuścić zaliczenie na podstawie projektu, który łączy poszczególne laboratoria w jedną całość, tak aby kolejne zadania wymagały znajomości poprzednich.
+
+\section*{Gdzie są rozwiązania}
+Rozwiązania są w repozytorium, w folderze \texttt{topics}, w wersjach \texttt{hardware} (stanowisko) i \texttt{simulation} (PC).
+\begin{itemize}
+  \item Wstęp: \texttt{topics/T01\_introduction/demo}
+  \item Konfiguracja oraz włączenie systemu: \texttt{topics/T02\_configuration/solution}
+  \item Ruch wysterowany: \texttt{topics/T03\_motion/solution\_exercise\_1} i \texttt{solution\_exercise\_2} (start: \texttt{start})
+  \item Tracki i omijanie kolizji: \texttt{topics/T04\_tracks/solution\_exercise\_1} i \texttt{solution\_exercise\_2} (start: \texttt{start})
+  \item Dynamiczne trasowanie moverów: \texttt{topics/T05\_stations/solution\_exercise\_1} i \texttt{solution\_exercise\_2} (start: \texttt{start})
+\end{itemize}
+
+\end{document}
